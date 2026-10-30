@@ -129,6 +129,19 @@ Con estos pasos, se tendrán las partes mínimas necesarias para ejecutar el pro
 # Developing
 ```
 |
+## Entorno local de desarrollo (Angular 21 + single-spa)
+
+Puerto: `4210`. Requiere backends locales:
+- `cumplidos_crud` en `:8100`
+- `cumplidos_mid` en `:8101`
+
+```bash
+npm install
+npm start   # http://localhost:4210
+```
+
+Para probar integrado en el Root (`cumplidos_root_mf` en `:4200`), registrar el MF con deployUrl `http://localhost:4210/` e import map override `@udistrital/cumplidos-mf → http://localhost:4210/main.js`.
+
 ## Licencia
 
 [This file is part of cumplidos_mf](LICENSE)
