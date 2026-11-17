@@ -135,9 +135,23 @@ Puerto: `4210`. Requiere backends locales:
 - `cumplidos_crud` en `:8100`
 - `cumplidos_mid` en `:8101`
 
+### Modos de ejecución
+
+| Comando | Entry point | Cuándo usarlo |
+|---|---|---|
+| `npm start` | `src/main.ts` | Desarrollo suelto — abre `http://localhost:4210` directamente en el browser, sin Root ni single-spa |
+| `npm run serve:single-spa` | `src/main.single-spa.ts` | Integrado en el Root — el MF expone `bootstrap/mount/unmount` y es orquestado por `cumplidos_root_mf` |
+
 ```bash
 npm install
-npm start   # http://localhost:4210
+
+# Modo suelto (desarrollo normal)
+npm start
+# Abrir: http://localhost:4210/gestion-contratista/contratos
+
+# Modo single-spa (integración con Root)
+npm run serve:single-spa
+# Luego levantar cumplidos_root_mf en :4200 y registrar el MF con import map override
 ```
 
 Para probar integrado en el Root (`cumplidos_root_mf` en `:4200`), registrar el MF con deployUrl `http://localhost:4210/` e import map override `@udistrital/cumplidos-mf → http://localhost:4210/main.js`.

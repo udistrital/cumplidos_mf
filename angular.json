@@ -67,6 +67,15 @@
               "sourceMap": false,
               "outputHashing": "none",
               "deployUrl": "http://localhost:4210/"
+            },
+            "standalone": {
+              "optimization": false,
+              "sourceMap": true,
+              "outputHashing": "none",
+              "main": "src/main.ts",
+              "customWebpackConfig": {
+                "path": "extra-webpack.standalone.config.js"
+              }
             }
           },
           "defaultConfiguration": "local"
@@ -89,6 +98,9 @@
             },
             "local": {
               "buildTarget": "cumplidos-mf:build:local"
+            },
+            "standalone": {
+              "buildTarget": "cumplidos-mf:build:standalone"
             }
           },
           "defaultConfiguration": "local"

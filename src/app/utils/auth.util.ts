@@ -22,6 +22,11 @@ export function getDocumento(): string | null {
 }
 
 export function getRolesUsuario(): string[] {
+  // En desarrollo, DEV_ROLES_OVERRIDE toma precedencia sobre la sesión real.
+  // En producción, environment.prod.ts no tiene esta propiedad.
+  if ((environment as { DEV_ROLES_OVERRIDE?: string[] }).DEV_ROLES_OVERRIDE?.length) {
+    return (environment as { DEV_ROLES_OVERRIDE?: string[] }).DEV_ROLES_OVERRIDE!;
+  }
   try {
     const raw = localStorage.getItem('user');
     if (!raw) return [];
