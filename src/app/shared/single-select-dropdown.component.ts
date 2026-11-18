@@ -7,7 +7,6 @@ import {
   input,
   output,
   signal,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 
 export interface SingleSelectOption {
@@ -18,7 +17,6 @@ export interface SingleSelectOption {
 @Component({
   selector: 'app-single-select',
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <div class="relative">
       <button

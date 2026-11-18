@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ConfirmDialogService } from './confirm-dialog.service';
 
 @Component({
@@ -6,7 +6,6 @@ import { ConfirmDialogService } from './confirm-dialog.service';
   standalone: true,
   imports: [],
   host: { class: 'contents' },
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     @if (svc.visible()) {
       <div class="fixed inset-0 z-50 bg-black/40" (click)="cancel()" aria-hidden="true"></div>

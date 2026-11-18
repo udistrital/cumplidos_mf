@@ -6,7 +6,6 @@ import {
   computed,
   inject,
   signal,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -109,7 +108,6 @@ export function truncateExecutorField(value: string): string {
   selector: 'app-detalle-soporte',
   standalone: true,
   imports: [EstadoChipComponent, SingleSelectDropdownComponent, ConfirmDialogComponent, SlicePipe],
-  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './detalle-soporte.component.html',
 })
 export class DetalleSoporteComponent implements OnInit {

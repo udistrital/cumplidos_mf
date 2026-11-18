@@ -4,7 +4,6 @@ import {
   computed,
   inject,
   signal,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -32,7 +31,6 @@ interface ContratoDisponibilidadRp {
   selector: 'app-contratos',
   standalone: true,
   imports: [],
-  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './contratos.component.html',
 })
 export class ContratosComponent implements OnInit {

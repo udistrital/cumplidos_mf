@@ -1,11 +1,10 @@
-import { Component, computed, input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { ESTADO_CONFIG } from './estado.constants';
 
 @Component({
   selector: 'app-estado-chip',
   standalone: true,
   host: { class: 'contents' },
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: ` <span [class]="cls()" [attr.aria-label]="'Estado: ' + lbl()">{{ lbl() }}</span> `,
 })
 export class EstadoChipComponent {
