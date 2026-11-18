@@ -29,6 +29,27 @@ Scaffold completo y dos pantallas conectadas al backend real:
 
 ---
 
+## Límites de actualización del stack (verificado 2026-11-17)
+
+No plantear las siguientes migraciones sin releer esta sección.
+
+**Angular 22 — techo actual de single-spa-angular**
+`single-spa-angular@22.0.1` declara `peerDependencies: { "@angular/core": ">=22.0.0 < 23.0.0" }`.
+No existe versión compatible con Angular 23 al momento de verificación. La migración a 23 está bloqueada
+hasta que el ecosistema single-spa la soporte.
+
+**El builder nativo (`@angular/build:application`) es incompatible con nuestro Root**
+`@angular/build:application` emite módulos ES (no UMD). `cumplidos_root_mf` y `sga_cliente_root`
+cargan los microfrontends vía SystemJS (`System.import`), que requiere formato UMD o System.register.
+Cambiar de `@angular-builders/custom-webpack` al builder nativo implica cambiar también el Root —
+no es un ajuste de configuración, es otro esquema de carga. No hacer sin coordinación con la oficina.
+
+**Angular 22 requiere Node.js ≥ 22.22.3**
+El entorno local tiene Node.js 20.20.2. `ng update @angular/core@22` falla hasta que se actualice Node.
+El Camino A (custom-webpack + Angular 22) está técnicamente bloqueado por Node hasta que se migre el entorno.
+
+---
+
 ## Archivos clave
 
 ```
