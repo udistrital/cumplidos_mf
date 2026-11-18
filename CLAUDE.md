@@ -76,6 +76,15 @@ src/app/shared/layout.ts                 MAIN_WIDE, MAIN_NARROW
 
 ---
 
+## Regla de seguridad
+
+Las credenciales van **exclusivamente por variable de entorno**. Nunca escribir
+contraseñas, tokens ni secretos en archivos versionados, ni siquiera en comentarios
+o ejemplos de documentación. En scripts de ejemplo usar `os.environ["VARIABLE"]`,
+nunca el valor literal.
+
+---
+
 ## Reglas de dominio (NO cambiar sin revisar DIAGNOSTICO_ARQUITECTURA.md)
 
 - Estado: siempre por `CodigoAbreviacion` (`CD`, `PRS`, `AS`, `AP`, `RS`, `RO`), nunca por Id numérico
