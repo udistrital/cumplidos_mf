@@ -9,7 +9,7 @@ Actualizar cada vez que cambien contratos o pagos relevantes en el entorno de pr
 
 | Rol | Documento | Por qué es el mejor candidato |
 |---|---|---|
-| CONTRATISTA (amplio) | `1014294957` | 6 estados: AP, AS, CD, PRS, RO, RS; vigencia 2024 — ver nota de filtro 2 años |
+| CONTRATISTA (amplio) | `1014294957` | 6 estados: AP, AS, CD, PRS, RO, RS; vigencia 2024 — contratos filtrados por 2 años (ver §7) |
 | CONTRATISTA (seguro) | `1023026828` | 4 estados: AP, AS, CD, RO; contratos vigencia 2025 (pasa filtro sin duda) |
 | CONTRATISTA (conocido) | `1030672927` | 3 estados: CD, PRS, AS; contrato 302/2025 — pagos 94271 CD, 94269 AS, 94270 PRS |
 | SUPERVISOR | `79777053` | `dependencias_supervisor` devuelve DEP626 (OAS); pago 94270 está en PRS esperando a este supervisor |
@@ -177,14 +177,49 @@ Contrato  Vig   Meses con pagos
 3029      2024  4
 ```
 
-**Inferencia**: los contratos 3022, 3023 y 3024 tienen pagos en mes 12 (diciembre
-2024). Los contratos anuales de vigencia 2024 generalmente terminan en diciembre.
-Si `fecha_fin ≥ 2024-12-01`, pasan el corte de 2024-11-18 y aparecen en lista.
-Los contratos 3028 y 3029 (pagos solo en mes 4 y 9) son inciertos.
+**Resultado real** (ver §7): `contratos_contratista/1014294957` devuelve `Data: null`
+— todos los contratos de 2024 tienen `fecha_fin` anterior al corte 2024-11-18 según
+los datos que reporta `administrativa_jbpm`. Este contratista NO sirve para probar
+la lista de contratos; sí sirve para acceder directamente a pagos por id.
 
 **Recomendación**: para pruebas que necesiten certeza en la lista de contratos,
 usar `1023026828` (vigencia 2025, siempre pasa). Usar `1014294957` para cobertura
 de estados en la pantalla de detalle.
+
+### 7 — Resultado real de contratos_contratista (ejecutado 2026-11-18, MID local/entorno-pruebas)
+
+```bash
+curl http://localhost:8101/v1/contratos_contratista/1014294957
+curl http://localhost:8101/v1/contratos_contratista/1023026828
+curl http://localhost:8101/v1/contratos_contratista/1030672927
+curl http://localhost:8101/v1/solicitudes_ordenador_contratistas/informacion_ordenador/302/2025
+```
+
+**Resultados:**
+
+```
+1014294957  → Data: null  (contratos 2024 filtrados — fecha_fin < 2024-11-18 en administrativa_jbpm)
+
+1023026828  → 2 entradas (contrato 305/2025, dos CDPs):
+              CDP 10/2025  FechaFin: 2026-02-02  Supervisor: 79777053  DEP: OAS
+              CDP 350/2025 FechaFin: 2025-10-02  Supervisor: 79777053  DEP: OAS
+              NumeroRp: "" (pasa con fix local del MID)
+
+1030672927  → 1 entrada (contrato 302/2025):
+              CDP 371/2025 FechaFin: 2025-10-06  Supervisor: 79777053  DEP: OAS
+              NumeroRp: "" (pasa con fix local del MID)
+
+informacion_ordenador/302/2025  → 502 (gateway autenticacion.portaloas requiere token)
+```
+
+**Notas:**
+- El fix local (`cumplidos_mid/local/entorno-pruebas`) incluye contratos con `NumeroRp=""`
+  en lugar de descartarlos. Sin este fix, los tres contratistas devuelven vacío.
+- El ordenador del contrato 302/2025 no es resolvible localmente (gateway requiere token).
+  El endpoint `informacion_ordenador` llama a `administrativa_jbpm/contrato_elaborado` +
+  `agora/ordenadores/` — ambos detrás del gateway. Pendiente acceso desde la oficina.
+
+---
 
 ### 6 — Verificación de supervisor y ordenador (ejecutado 2026-11-18)
 
@@ -262,7 +297,9 @@ endpoint devuelve vacío.
 
 | Endpoint | Documento | Resultado esperado |
 |---|---|---|
-| `GET contratos_contratista/:doc` | `1030672927` | Lista con contrato 302/2025 (requiere fix MID de financiera_jbpm — ver CLAUDE.md) |
+| `GET contratos_contratista/:doc` | `1030672927` | Lista con contrato 302/2025 — requiere fix local MID (`local/entorno-pruebas`, NumeroRp="") |
+| `GET contratos_contratista/:doc` | `1023026828` | Lista con 2 entradas de contrato 305/2025 (FechaFin 2026-02-02 y 2025-10-02) |
+| `GET contratos_contratista/:doc` | `1014294957` | Vacío — contratos 2024 filtrados por fecha_fin < 2024-11-18 |
 | `GET pago_mensual/:id` | id=94271 | Pago en CD (editable) |
 | `GET pago_mensual/:id` | id=94269 | Pago en AS (solo lectura) |
 | `GET pago_mensual/:id` | id=94270 | Pago en PRS (esperando a supervisor 79777053) |

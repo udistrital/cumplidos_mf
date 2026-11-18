@@ -7,7 +7,7 @@ Roles de negocio: `CONTRATISTA`, `SUPERVISOR`, `ORDENADOR_DEL_GASTO`, `CONTROL_I
 
 ---
 
-## Estado actual (semana 12)
+## Estado actual (semana 16)
 
 Scaffold completo y dos pantallas conectadas al backend real:
 
@@ -23,8 +23,11 @@ Scaffold completo y dos pantallas conectadas al backend real:
 - **Angular 22** (22.2.6) + standalone components + signals (`signal`, `computed`) + nuevo `@if`/`@for`
 - **Tailwind v4** — `@import 'tailwindcss'` en `src/styles.css`; sin Angular Material
 - **single-spa-angular** — entry point `src/main.single-spa.ts`; builder `@angular-builders/custom-webpack`; UMD en `extra-webpack.config.js`
+- **Dos modos de ejecución:**
+  - `npm start` → config `standalone`; entry `src/main.ts`; webpack `extra-webpack.standalone.config.js`
+  - `npm run serve:single-spa` → config `local`; entry `src/main.single-spa.ts`; webpack `extra-webpack.config.js` (UMD)
 - **Puerto dev**: 4210 (4200=Root, 4204=sandbox propuestas-interfaz)
-- **`historyApiFallback: true`** en `extra-webpack.config.js` — sin esto las rutas profundas dan "Cannot GET"
+- **`historyApiFallback: true`** en ambas configs webpack — sin esto las rutas profundas dan "Cannot GET"
 - Sin NgModules; sin NgRx; sin i18n por ahora
 
 ---
@@ -63,7 +66,7 @@ El entorno local corre Node.js 22.23.5 (instalado via `nvm`). Usar `nvm use 22.2
 ## Archivos clave
 
 ```
-src/environments/environment.ts          URLs locales CRUD :8100, MID :8101 + DEV_DOCUMENTO_OVERRIDE
+src/environments/environment.ts          URLs locales CRUD :8100, MID :8101 + DEV_DOCUMENTO_OVERRIDE + DEV_ROLES_OVERRIDE
 src/environments/environment.prod.ts     Sin DEV_DOCUMENTO_OVERRIDE (intencional)
 src/app/utils/auth.util.ts               getToken, getDocumento, getRoles, getCorreo, getNombre
 src/app/utils/auth.interceptor.ts        Bearer automático vía HttpInterceptorFn
@@ -94,12 +97,16 @@ nunca el valor literal.
 
 ---
 
-## DEV_DOCUMENTO_OVERRIDE
+## Overrides de desarrollo
 
-`environment.ts` tiene `DEV_DOCUMENTO_OVERRIDE: '1030672927'` — sobrescribe el documento
-de la sesión solo en dev para pruebas mientras el usuario de prueba no tenga contratos vigentes.
-`environment.prod.ts` no tiene esta propiedad (el cast TypeScript devuelve `undefined`).
-**Eliminar cuando ya no sea necesario.**
+`environment.ts` tiene dos overrides de sesión (solo en dev):
+
+- `DEV_DOCUMENTO_OVERRIDE: '1030672927'` — sobrescribe el documento del usuario autenticado.
+- `DEV_ROLES_OVERRIDE: ['CONTRATISTA']` — sobrescribe los roles del usuario autenticado.
+
+`environment.prod.ts` no tiene estas propiedades (el cast TypeScript devuelve `undefined`).
+Cambiar el valor de `DEV_ROLES_OVERRIDE` para probar otros roles.
+**Eliminar ambos cuando ya no sean necesarios.**
 
 ---
 
@@ -113,6 +120,9 @@ y el resultado final es vacío.
 - El servicio `financiera` existe en el bus WSO2 (`busservicios.intranetoas...`) pero da
   `ORA-00942: table or view does not exist` — la tabla no existe en el schema de pruebas.
 - `financiera_produccion` en el mismo bus da timeout.
+- **Fix local** (rama `cumplidos_mid/local/entorno-pruebas`, NO subir a master): incluye
+  contratos con `NumeroRp=""` en lugar de descartar. Con este fix, `contratos_contratista`
+  devuelve resultados para 1023026828 (305/2025) y 1030672927 (302/2025).
 - **Acción pendiente**: solicitar a la oficina acceso al bus para `financiera` en pruebas,
   o un servicio equivalente sin auth de gateway.
 
@@ -123,10 +133,13 @@ y el resultado final es vacío.
 | Id pago | Contrato | Mes | Vigencia | Estado | Contratista |
 |---|---|---|---|---|---|
 | 94269 | 302-2025 | Julio (7) | 2025 | AS (solo lectura) | 1030672927 |
+| 94270 | 302-2025 | — | 2025 | PRS (esperando supervisor) | 1030672927 |
 | 94271 | 302-2025 | Marzo (3) | 2025 | CD (editable) | 1030672927 |
 
-- **Supervisor / Ordenador**: `79777053` (supervisor pago 94270) · `79671115` (ordenador, 2 pagos AS 2025)
-- **Contratista de prueba**: `1030672927` — bloqueo financiera_jbpm impide que aparezca en lista de contratos
+- **Supervisor**: `79777053` (DEP626 OAS; supervisa contrato 302/2025; pago 94270 en PRS esperando su revisión)
+- **Ordenador**: `79777053` también (`dependencias_sic` devuelve 14 deps) — mismo documento para ambos roles en pruebas
+- `79671115` es **solo supervisor** (PRO196); `dependencias_sic` devuelve vacío — NO es ordenador del gasto
+- **Contratista de prueba**: `1030672927` — con fix local del MID (rama `local/entorno-pruebas`) aparece en lista
 - Ver `USUARIOS_PRUEBA.md` para tabla completa con cédulas por rol y queries de verificación
 
 ---
