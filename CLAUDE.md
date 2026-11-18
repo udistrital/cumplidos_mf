@@ -1,6 +1,6 @@
 # CLAUDE.md — cumplidos_mf
 
-Microfrontend Angular 21 + Single-SPA para la gestión de cumplidos de contratistas
+Microfrontend Angular 22 + Single-SPA para la gestión de cumplidos de contratistas
 en Universidad Distrital. Reemplaza `cumplidos_cliente` (AngularJS 1.7).
 
 Roles de negocio: `CONTRATISTA`, `SUPERVISOR`, `ORDENADOR_DEL_GASTO`, `CONTROL_INTERNO`.
@@ -20,7 +20,7 @@ Scaffold completo y dos pantallas conectadas al backend real:
 
 ## Stack y convenciones
 
-- **Angular 21** + standalone components + signals (`signal`, `computed`) + nuevo `@if`/`@for`
+- **Angular 22** (22.2.6) + standalone components + signals (`signal`, `computed`) + nuevo `@if`/`@for`
 - **Tailwind v4** — `@import 'tailwindcss'` en `src/styles.css`; sin Angular Material
 - **single-spa-angular** — entry point `src/main.single-spa.ts`; builder `@angular-builders/custom-webpack`; UMD en `extra-webpack.config.js`
 - **Puerto dev**: 4210 (4200=Root, 4204=sandbox propuestas-interfaz)
@@ -45,8 +45,7 @@ Cambiar de `@angular-builders/custom-webpack` al builder nativo implica cambiar 
 no es un ajuste de configuración, es otro esquema de carga. No hacer sin coordinación con la oficina.
 
 **Angular 22 requiere Node.js ≥ 22.22.3**
-El entorno local tiene Node.js 20.20.2. `ng update @angular/core@22` falla hasta que se actualice Node.
-El Camino A (custom-webpack + Angular 22) está técnicamente bloqueado por Node hasta que se migre el entorno.
+El entorno local corre Node.js 22.23.5 (instalado via `nvm`). Usar `nvm use 22.23.5` antes de `npm install` o `ng build`.
 
 ---
 
@@ -106,10 +105,9 @@ y el resultado final es vacío.
 | 94269 | 302-2025 | Julio (7) | 2025 | AS (solo lectura) | 1030672927 |
 | 94271 | 302-2025 | Marzo (3) | 2025 | CD (editable) | 1030672927 |
 
-- **Supervisor viable**: documento `79671115` → `dependencias_supervisor` devuelve PRO196
-- **Contratista de prueba**: `1030672927` tiene contrato 302/2025 en administrativa_pruebas,
-  pero no aparece en el endpoint de contratos por el bloqueo de financiera_jbpm
-- **Ordenador candidato**: `52204982` aparece como `DocumentoResponsableId` en pagos con estado AS
+- **Supervisor / Ordenador**: `79777053` (supervisor pago 94270) · `79671115` (ordenador, 2 pagos AS 2025)
+- **Contratista de prueba**: `1030672927` — bloqueo financiera_jbpm impide que aparezca en lista de contratos
+- Ver `USUARIOS_PRUEBA.md` para tabla completa con cédulas por rol y queries de verificación
 
 ---
 
@@ -139,3 +137,4 @@ cd ~/go/src/github.com/udistrital/cumplidos_mf && npm start
 | `INTEGRACION.md` | Single-SPA, auth, Root, puertos, overrides, historyApiFallback |
 | `MIGRATION_MAP.md` | Endpoints reales del backend, legacy AngularJS, mapa de rutas |
 | `ENTORNO_LOCAL.md` | Levantar el entorno desde cero — branches, puertos, variables, DB |
+| `USUARIOS_PRUEBA.md` | Cédulas por rol para pgtst — queries SQL, estados disponibles, 2-year filter |
