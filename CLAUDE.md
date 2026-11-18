@@ -39,10 +39,21 @@ No existe versión compatible con Angular 23 al momento de verificación. La mig
 hasta que el ecosistema single-spa la soporte.
 
 **El builder nativo (`@angular/build:application`) es incompatible con nuestro Root**
-`@angular/build:application` emite módulos ES (no UMD). `cumplidos_root_mf` y `sga_cliente_root`
-cargan los microfrontends vía SystemJS (`System.import`), que requiere formato UMD o System.register.
-Cambiar de `@angular-builders/custom-webpack` al builder nativo implica cambiar también el Root —
-no es un ajuste de configuración, es otro esquema de carga. No hacer sin coordinación con la oficina.
+`cumplidos_root_mf` y `sga_cliente_root` cargan los microfrontends vía SystemJS 6.8.3
+(`extras/amd.js`, sin `transform.js`), que requiere formato UMD o AMD.
+`@angular/build:application` emite módulos ES nativos; cambiar a él implica cambiar también
+el mecanismo de carga del Root — no es un ajuste de configuración, es otro esquema.
+No hacer sin coordinación con la oficina.
+
+Nota sobre diplomas_mf (referencia de la oficina):
+- **Observado**: el bundle desplegado en producción arranca con una factory UMD estándar
+  (`!function(dc,kt){"object"==typeof exports&&"object"==typeof module?module.exports=kt():"function"==typeof define&&define.amd?...`)
+- **No verificado**: si `@angular/build:application` produce ese formato. `diplomas_mf` usa
+  ese builder en su `angular.json`, pero el despliegue observado puede ser anterior a ese cambio.
+  `@angular/build:application` emite ES modules por defecto; para producir UMD requeriría
+  configuración adicional que no está visible en el `angular.json` del repo.
+- **Prueba pendiente**: construir `diplomas_mf` localmente (`ng build`) y verificar el
+  formato del `dist/main.js` resultante antes de sacar conclusiones sobre compatibilidad.
 
 **Angular 22 requiere Node.js ≥ 22.22.3**
 El entorno local corre Node.js 22.23.5 (instalado via `nvm`). Usar `nvm use 22.23.5` antes de `npm install` o `ng build`.

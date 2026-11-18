@@ -9,11 +9,13 @@ Actualizar cada vez que cambien contratos o pagos relevantes en el entorno de pr
 
 | Rol | Documento | Por qué es el mejor candidato |
 |---|---|---|
-| CONTRATISTA (amplio) | `1014294957` | 6 estados distintos: AP, AS, CD, PRS, RO, RS (vigencia 2024 — ver nota de filtro) |
-| CONTRATISTA (seguro) | `1023026828` | 4 estados: AP, AS, CD, RO; contratos vigencia 2025 (pasa filtro 2 años sin duda) |
-| CONTRATISTA (conocido) | `1030672927` | 3 estados: CD, PRS, AS; contrato 302/2025 — datos de pagos 94271 y 94269 en CLAUDE.md |
-| SUPERVISOR | `79777053` | Tiene 1 pago en PRS vigencia 2025 (pago 94270, contrato 302/2025 de `1030672927`) |
-| ORDENADOR / SUPERVISOR | `79671115` | Tiene 2 pagos AS en 2025; `dependencias_supervisor` devuelve PRO196 — sirve ambos roles |
+| CONTRATISTA (amplio) | `1014294957` | 6 estados: AP, AS, CD, PRS, RO, RS; vigencia 2024 — ver nota de filtro 2 años |
+| CONTRATISTA (seguro) | `1023026828` | 4 estados: AP, AS, CD, RO; contratos vigencia 2025 (pasa filtro sin duda) |
+| CONTRATISTA (conocido) | `1030672927` | 3 estados: CD, PRS, AS; contrato 302/2025 — pagos 94271 CD, 94269 AS, 94270 PRS |
+| SUPERVISOR | `79777053` | `dependencias_supervisor` devuelve DEP626 (OAS); pago 94270 está en PRS esperando a este supervisor |
+| ORDENADOR DEL GASTO | `79777053` | `dependencias_sic` devuelve 14 dependencias — ES el ordenador del gasto en SIC |
+
+> `79671115` es **solo supervisor** (PRO196 Maestría en Ing. Industrial) — ver nota de roles.
 
 ---
 
@@ -22,15 +24,15 @@ Actualizar cada vez que cambien contratos o pagos relevantes en el entorno de pr
 ```bash
 # No hay psql instalado en la máquina de desarrollo.
 # Usar psycopg2 con Python (disponible en el entorno).
+# Credenciales en cumplidos_crud/.env — cargar antes: source ~/go/src/github.com/udistrital/cumplidos_crud/.env
 python3 - <<'EOF'
 import psycopg2, os
 
-# Credenciales en cumplidos_crud/.env — variable CUMPLIDOS_CRUD_PGPASS
 conn = psycopg2.connect(
     host="pgtst.udistritaloas.edu.co",
     port=5432,
     dbname="udistrital_administrativa",
-    user="cumplidos_crud",
+    user="desarrollooas",
     password=os.environ["CUMPLIDOS_CRUD_PGPASS"]
 )
 cur = conn.cursor()
@@ -50,16 +52,15 @@ EOF
 
 ```sql
 SELECT
-    pm.documento_contratista_id,
+    pm.documento_persona_id,
     epm.codigo_abreviacion AS estado,
     COUNT(*) AS pagos,
-    MIN(EXTRACT(YEAR FROM pm.fecha_inicio)) AS vig_min,
-    MAX(EXTRACT(YEAR FROM pm.fecha_inicio)) AS vig_max
+    MIN(pm.vigencia_contrato) AS vig_min,
+    MAX(pm.vigencia_contrato) AS vig_max
 FROM cumplidos.pago_mensual pm
 JOIN cumplidos.estado_pago_mensual epm ON epm.id = pm.estado_pago_mensual_id
-WHERE pm.deleted_at IS NULL
-GROUP BY pm.documento_contratista_id, epm.codigo_abreviacion
-ORDER BY COUNT(*) DESC, pm.documento_contratista_id;
+GROUP BY pm.documento_persona_id, epm.codigo_abreviacion
+ORDER BY COUNT(*) DESC, pm.documento_persona_id;
 ```
 
 **Resultado parcial (contratistas con más variedad de estados):**
@@ -88,15 +89,14 @@ documento        estado  pagos  vig_min  vig_max
 ```sql
 SELECT
     pm.id AS pago_id,
-    pm.documento_contratista_id,
+    pm.documento_persona_id,
     pm.documento_responsable_id,
     epm.codigo_abreviacion AS estado,
-    EXTRACT(YEAR FROM pm.fecha_inicio)::int AS vigencia
+    pm.vigencia_contrato AS vigencia
 FROM cumplidos.pago_mensual pm
 JOIN cumplidos.estado_pago_mensual epm ON epm.id = pm.estado_pago_mensual_id
 WHERE epm.codigo_abreviacion = 'PRS'
-  AND pm.deleted_at IS NULL
-ORDER BY pm.fecha_inicio DESC
+ORDER BY pm.vigencia_contrato DESC
 LIMIT 20;
 ```
 
@@ -107,49 +107,47 @@ pago_id  contratista    responsable  estado  vigencia
 94270    1030672927     79777053     PRS     2025
 ```
 
-### 3 — Pagos en AS con ordenador identificable
+### 3 — Pagos en AS con responsable identificable
 
 ```sql
 SELECT
     pm.documento_responsable_id,
     epm.codigo_abreviacion AS estado,
     COUNT(*) AS pagos,
-    MIN(EXTRACT(YEAR FROM pm.fecha_inicio))::int AS vig_min,
-    MAX(EXTRACT(YEAR FROM pm.fecha_inicio))::int AS vig_max
+    MIN(pm.vigencia_contrato) AS vig_min,
+    MAX(pm.vigencia_contrato) AS vig_max
 FROM cumplidos.pago_mensual pm
 JOIN cumplidos.estado_pago_mensual epm ON epm.id = pm.estado_pago_mensual_id
 WHERE epm.codigo_abreviacion IN ('AS', 'AP')
-  AND pm.deleted_at IS NULL
 GROUP BY pm.documento_responsable_id, epm.codigo_abreviacion
-ORDER BY MAX(EXTRACT(YEAR FROM pm.fecha_inicio)) DESC, COUNT(*) DESC;
+ORDER BY MAX(pm.vigencia_contrato) DESC, COUNT(*) DESC;
 ```
 
-**Resultado relevante (candidatos vigencia 2024-2025):**
+**Nota**: `documento_responsable_id` en estado AS es el SUPERVISOR que aprobó,
+NO el ordenador del gasto. El ordenador se determina por `dependencias_sic`.
+
+**Resultado relevante (vigencia 2024-2025):**
 
 ```
 responsable   estado  pagos  vig_min  vig_max
 79671115      AS          2    2025     2025
 265313        AP          4    2024     2024
 265313        AS         18    2024     2024
-79777053      PRS         1    2025     2025   ← supervisor, no ordenador
-79777053      PRS         3    2021     2024
+79777053      PRS         1    2025     2025
 ```
 
 ### 4 — Verificación de persona multi-rol
 
 ```sql
 SELECT
-    pm.documento_contratista_id AS doc,
+    pm.documento_persona_id AS doc,
     COUNT(DISTINCT pm.id) AS pagos_propios,
     (SELECT COUNT(*) FROM cumplidos.pago_mensual pm2
-     WHERE pm2.documento_responsable_id = pm.documento_contratista_id
-       AND pm2.deleted_at IS NULL) AS pagos_donde_es_responsable
+     WHERE pm2.documento_responsable_id = pm.documento_persona_id) AS pagos_donde_es_responsable
 FROM cumplidos.pago_mensual pm
-WHERE pm.deleted_at IS NULL
-GROUP BY pm.documento_contratista_id
+GROUP BY pm.documento_persona_id
 HAVING (SELECT COUNT(*) FROM cumplidos.pago_mensual pm2
-        WHERE pm2.documento_responsable_id = pm.documento_contratista_id
-          AND pm2.deleted_at IS NULL) > 0;
+        WHERE pm2.documento_responsable_id = pm.documento_persona_id) > 0;
 ```
 
 **Resultado:**
@@ -159,65 +157,104 @@ doc           pagos_propios  pagos_donde_es_responsable
 1014294957              22                           25
 ```
 
-`1014294957` es contratista EN sus propios pagos Y figura como `documento_responsable_id` en
-25 pagos de otros contratistas — útil para probar flujos cruzados.
+`1014294957` es contratista EN sus propios pagos Y figura como responsable en 25 pagos de otros.
 
-### 5 — Verificación del filtro de 2 años (MID)
+### 5 — Filtro de 2 años (resultado ejecutado 2026-11-18)
 
-El MID descarta contratos donde `fecha_fin < NOW() - 2 years`.
-Con fecha de hoy **2026-11-18**, el corte es **2024-11-18**.
+**Hallazgo**: la tabla `gestion_contractual.contrato_general` en pgtst no tiene
+`fecha_fin` poblada (campo = NULL en casi todos los registros). La fecha de fin de
+contrato la obtiene el MID desde el CRUD de `gestion_contractual` vía API, no desde
+esta tabla directamente.
 
-```sql
--- Contratos de 1014294957 — ¿pasan el filtro?
-SELECT
-    cc.numero_contrato,
-    cc.vigencia,
-    cc.fecha_fin,
-    cc.fecha_fin > '2024-11-18' AS pasa_filtro
-FROM cumplidos.contrato_contratista cc
-WHERE cc.documento_contratista_id = '1014294957'
-  AND cc.deleted_at IS NULL
-ORDER BY cc.fecha_fin DESC;
+Pagos de 1014294957 en `cumplidos.pago_mensual`:
+
+```
+Contrato  Vig   Meses con pagos
+3022      2024  5, 6, 7, 8, 9, 10, 11, 12  ← actividad hasta dic-2024
+3023      2024  4, 5, 6, 7, 8, 9, 10, 11, 12
+3024      2024  4, 9, 10, 11, 12
+3028      2024  9 (duplicado), 9
+3029      2024  4
 ```
 
-> Si `fecha_fin` cae antes del 2024-11-18, ese contrato no aparece en la pantalla de contratos.
-> Usar `1023026828` (vigencia 2025) si se necesita garantía de que el contrato aparece en lista.
+**Inferencia**: los contratos 3022, 3023 y 3024 tienen pagos en mes 12 (diciembre
+2024). Los contratos anuales de vigencia 2024 generalmente terminan en diciembre.
+Si `fecha_fin ≥ 2024-12-01`, pasan el corte de 2024-11-18 y aparecen en lista.
+Los contratos 3028 y 3029 (pagos solo en mes 4 y 9) son inciertos.
+
+**Recomendación**: para pruebas que necesiten certeza en la lista de contratos,
+usar `1023026828` (vigencia 2025, siempre pasa). Usar `1014294957` para cobertura
+de estados en la pantalla de detalle.
+
+### 6 — Verificación de supervisor y ordenador (ejecutado 2026-11-18)
+
+```bash
+BASE="http://busservicios.intranetoas.udistrital.edu.co:8282/wso2eiserver/services/administrativa_pruebas"
+
+# Supervisor: qué dependencias supervisa cada documento
+curl "${BASE}/dependencias_supervisor/79777053"
+curl "${BASE}/dependencias_supervisor/79671115"
+curl "${BASE}/dependencias_supervisor/99999999"   # doc inexistente
+
+# Ordenador: qué dependencias puede ordenar (SIC)
+curl "${BASE}/dependencias_sic/79777053"
+curl "${BASE}/dependencias_sic/79671115"
+curl "${BASE}/dependencias_sic/99999999"
+```
+
+**Resultados:**
+
+```
+dependencias_supervisor/79777053 → DEP626 (OFICINA ASESORA DE TECNOLOGÍAS E INFORMACIÓN)
+dependencias_supervisor/79671115 → PRO196 (MAESTRIA EN INGENIERIA INDUSTRIAL)
+dependencias_supervisor/99999999 → <dependencias/> (vacío — discrimina correctamente)
+
+dependencias_sic/79777053 → 14 dependencias, incluye VICERECTORIA ADMINISTRATIVA Y
+                             FINANCIERA, FACULTAD DE INGENIERIA, BIENESTAR UNIVERSITARIO...
+dependencias_sic/79671115 → <DependenciasSic/> (vacío — NO es ordenador del gasto en SIC)
+dependencias_sic/99999999 → <DependenciasSic/> (vacío)
+```
 
 ---
 
-## Detalle por rol
+## Detalle por rol (actualizado 2026-11-18)
 
 ### CONTRATISTA
 
 **Mejor para cobertura de estados: `1014294957`**
-- Tiene pagos en AP, AS, CD, PRS, RO, RS
-- Vigencia 2024 — verificar con query 5 que los contratos pasen el filtro de 2 años
-- También es `documento_responsable_id` en 25 pagos: útil si se prueba la vista de supervisor/ordenador con la misma sesión
+- Pagos en AP, AS, CD, PRS, RO, RS (6 estados)
+- Vigencia 2024 — contratos con pagos hasta diciembre probablemente pasan el filtro,
+  pero no es verificable desde la DB; usar 1023026828 si se necesita certeza
 
 **Mejor para estabilidad: `1023026828`**
-- Estados: AP, AS, CD, RO; vigencia 2025 — siempre pasa el filtro
-- Menos cobertura de estados que `1014294957`
+- Estados: AP, AS, CD, RO; vigencia 2025 — siempre pasa el filtro 2 años
 
 **Contratista conocido del entorno local: `1030672927`**
-- Pagos 94271 (CD) y 94269 (AS) documentados en CLAUDE.md
-- 3 estados: CD, PRS, AS
-- DEV_DOCUMENTO_OVERRIDE apunta a este documento por defecto
+- Pagos 94271 (CD) y 94269 (AS) documentados; 94270 en PRS esperando revisión
+- DEV_DOCUMENTO_OVERRIDE apunta a este por defecto
 
 ### SUPERVISOR
 
 **Documento: `79777053`** — Jefe de Oficina Asesora de Tecnologías e Información
-- Pago 94270 (contrato 302/2025, contratista `1030672927`) en estado PRS vigencia 2025
-- También tiene pagos PRS de vigencias anteriores (2021–2024)
-- El endpoint `dependencias_supervisor` devuelve `PRO196` para este documento
+- Supervisiona DEP626 (OAS) según `dependencias_supervisor`
+- Pago 94270 en PRS, contrato 302/2025, contratista 1030672927 — lo está esperando
 
 ### ORDENADOR DEL GASTO
 
-**Documento: `79671115`** — Vicerrector Administrativo y Financiero
-- 2 pagos en AS vigencia 2025 — aparece en la vista de aprobación
-- `dependencias_supervisor` también devuelve `PRO196` para este documento
-- Sirve tanto para el rol SUPERVISOR como ORDENADOR_DEL_GASTO en el mismo entorno
+**Documento: `79777053`** — mismo que el supervisor anterior
+- `dependencias_sic` devuelve 14 dependencias — acreditado como ordenador en SIC
+- Para probar flujos independientes de supervisor y ordenador se necesitarían dos sesiones
 
-**Candidato descartado: `52204982`** — Solo tiene datos de 2018, no relevante para pruebas actuales.
+**Documento: `79671115`** — Vicerrector Administrativo y Financiero
+- ES supervisor (PRO196 en `dependencias_supervisor`) — 2 pagos AS vigencia 2025
+- NO es ordenador del gasto (`dependencias_sic` devuelve vacío)
+- Útil para probar el rol SUPERVISOR por una dependencia diferente a OAS
+
+**Por qué el CLAUDE.md anterior decía que 79671115 "sirve ambos roles":**
+Ese candidato se seleccionó porque aparecía como `documento_responsable_id` en pagos
+en estado AS. Ese campo registra al supervisor que APROBÓ el pago, no al ordenador.
+La verificación real del rol ordenador usa `/dependencias_sic`, y para 79671115 ese
+endpoint devuelve vacío.
 
 ---
 
@@ -228,6 +265,9 @@ ORDER BY cc.fecha_fin DESC;
 | `GET contratos_contratista/:doc` | `1030672927` | Lista con contrato 302/2025 (requiere fix MID de financiera_jbpm — ver CLAUDE.md) |
 | `GET pago_mensual/:id` | id=94271 | Pago en CD (editable) |
 | `GET pago_mensual/:id` | id=94269 | Pago en AS (solo lectura) |
-| `GET pago_mensual/:id` | id=94270 | Pago en PRS (en revisión por supervisor) |
-| `GET dependencias_supervisor/:doc` | `79777053` | `[PRO196]` |
-| `GET dependencias_supervisor/:doc` | `79671115` | `[PRO196]` |
+| `GET pago_mensual/:id` | id=94270 | Pago en PRS (esperando a supervisor 79777053) |
+| `administrativa_jbpm/dependencias_supervisor/:doc` | `79777053` | `[DEP626]` OFICINA ASESORA DE TECNOLOGÍAS E INFORMACIÓN |
+| `administrativa_jbpm/dependencias_supervisor/:doc` | `79671115` | `[PRO196]` MAESTRIA EN INGENIERIA INDUSTRIAL |
+| `administrativa_jbpm/dependencias_supervisor/:doc` | `99999999` | vacío — discrimina correctamente |
+| `administrativa_jbpm/dependencias_sic/:doc` | `79777053` | 14 dependencias — es ordenador en SIC |
+| `administrativa_jbpm/dependencias_sic/:doc` | `79671115` | vacío — no es ordenador en SIC |
