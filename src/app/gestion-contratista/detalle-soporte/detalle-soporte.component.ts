@@ -6,6 +6,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -33,7 +34,7 @@ interface PagoMensualData {
   Ano: number;
   DocumentoPersonaId: string;
   DocumentoResponsableId: string;
-  EstadoPagoMensualId: { Id: number; CodigoAbreviacion: string; Nombre: string; };
+  EstadoPagoMensualId: { Id: number; CodigoAbreviacion: string; Nombre: string };
   NumeroCDP: string;
   VigenciaCDP: number;
 }
@@ -63,7 +64,7 @@ export interface DocumentoSoporte {
     Enlace: string;
     FechaCreacion: string;
   };
-  Archivo: { file: string; };
+  Archivo: { file: string };
 }
 
 export interface StagedFile {
@@ -76,8 +77,18 @@ export interface StagedFile {
 // ── Constants ────────────────────────────────────────────────────────────────
 
 const MESES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
 ];
 
 // CodigoAbreviacion del ítem que redirige al formulario de informe.
@@ -98,6 +109,7 @@ export function truncateExecutorField(value: string): string {
   selector: 'app-detalle-soporte',
   standalone: true,
   imports: [EstadoChipComponent, SingleSelectDropdownComponent, ConfirmDialogComponent, SlicePipe],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './detalle-soporte.component.html',
 })
 export class DetalleSoporteComponent implements OnInit {
@@ -256,9 +268,7 @@ export class DetalleSoporteComponent implements OnInit {
 
   /** Convierte el nombre del ítem a Title Case legible. */
   private formatItemLabel(nombre: string): string {
-    return nombre
-      .toLowerCase()
-      .replace(/(?:^|\s)\S/g, (c) => c.toUpperCase());
+    return nombre.toLowerCase().replace(/(?:^|\s)\S/g, (c) => c.toUpperCase());
   }
 
   // ── File handling ─────────────────────────────────────────────────────────
@@ -342,7 +352,8 @@ export class DetalleSoporteComponent implements OnInit {
     if (!this.puedeEnviar()) return;
     const result = await this.confirmSvc.confirm({
       title: 'Enviar a revisión',
-      message: '¿Confirmas el envío de los soportes a revisión del supervisor? No podrás modificar los documentos mientras estén en revisión.',
+      message:
+        '¿Confirmas el envío de los soportes a revisión del supervisor? No podrás modificar los documentos mientras estén en revisión.',
       confirmLabel: 'Enviar',
       cancelLabel: 'Cancelar',
     });

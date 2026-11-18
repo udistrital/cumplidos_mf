@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ConfirmDialogService } from './confirm-dialog.service';
 
 @Component({
@@ -6,13 +6,10 @@ import { ConfirmDialogService } from './confirm-dialog.service';
   standalone: true,
   imports: [],
   host: { class: 'contents' },
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     @if (svc.visible()) {
-      <div
-        class="fixed inset-0 z-50 bg-black/40"
-        (click)="cancel()"
-        aria-hidden="true"
-      ></div>
+      <div class="fixed inset-0 z-50 bg-black/40" (click)="cancel()" aria-hidden="true"></div>
 
       <div
         class="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -45,7 +42,9 @@ import { ConfirmDialogService } from './confirm-dialog.service';
                 id="confirm-obs"
                 rows="3"
                 [class]="textareaCls"
-                [placeholder]="svc.options()?.observationPlaceholder ?? 'Escribe una observación...'"
+                [placeholder]="
+                  svc.options()?.observationPlaceholder ?? 'Escribe una observación...'
+                "
                 [value]="observation()"
                 (input)="observation.set($any($event.target).value)"
               ></textarea>

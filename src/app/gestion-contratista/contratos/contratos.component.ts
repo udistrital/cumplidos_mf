@@ -1,4 +1,11 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import { MAIN_WIDE } from '../../shared/layout';
@@ -25,6 +32,7 @@ interface ContratoDisponibilidadRp {
   selector: 'app-contratos',
   standalone: true,
   imports: [],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './contratos.component.html',
 })
 export class ContratosComponent implements OnInit {
@@ -49,9 +57,10 @@ export class ContratosComponent implements OnInit {
   readonly contratosFiltrados = computed(() => {
     const q = this.busqueda().toLowerCase().trim();
     if (!q) return this.contratos();
-    return this.contratos().filter((c) =>
-      c.NumeroContratoSuscrito.toLowerCase().includes(q) ||
-      c.NombreDependencia.toLowerCase().includes(q),
+    return this.contratos().filter(
+      (c) =>
+        c.NumeroContratoSuscrito.toLowerCase().includes(q) ||
+        c.NombreDependencia.toLowerCase().includes(q),
     );
   });
 

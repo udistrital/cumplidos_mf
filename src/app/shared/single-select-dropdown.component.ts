@@ -7,6 +7,7 @@ import {
   input,
   output,
   signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 
 export interface SingleSelectOption {
@@ -17,6 +18,7 @@ export interface SingleSelectOption {
 @Component({
   selector: 'app-single-select',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <div class="relative">
       <button
@@ -30,11 +32,15 @@ export interface SingleSelectOption {
         <svg
           class="h-4 w-4 shrink-0 text-gray-400 transition-transform duration-150"
           [style.transform]="abierto() ? 'rotate(180deg)' : ''"
-          viewBox="0 0 16 16" fill="none" stroke="currentColor"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
           aria-hidden="true"
         >
-          <path d="M4 6l4 4 4-4"/>
+          <path d="M4 6l4 4 4-4" />
         </svg>
       </button>
 
@@ -57,11 +63,17 @@ export interface SingleSelectOption {
               >
                 <span class="truncate">{{ opt.label }}</span>
                 @if (value() === opt.value) {
-                  <svg class="ml-auto h-3.5 w-3.5 shrink-0 text-[#731514]"
-                       viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                       stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
-                       aria-hidden="true">
-                    <path d="M2 8l4 4 8-8"/>
+                  <svg
+                    class="ml-auto h-3.5 w-3.5 shrink-0 text-[#731514]"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M2 8l4 4 8-8" />
                   </svg>
                 }
               </button>
@@ -111,7 +123,9 @@ export class SingleSelectDropdownComponent {
   readonly optionSelectedCls =
     'flex w-full cursor-pointer select-none items-center gap-2.5 px-3 py-2 text-sm font-semibold text-[#731514] bg-[#731514]/5 transition-colors duration-100 hover:bg-[#731514]/10';
 
-  toggle(): void { this.abierto.update((v) => !v); }
+  toggle(): void {
+    this.abierto.update((v) => !v);
+  }
 
   selectOption(val: string): void {
     this.valueChange.emit(val);
