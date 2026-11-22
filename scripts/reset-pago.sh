@@ -186,6 +186,10 @@ if [ "$1" = "--list" ]; then
   [ -z "$2" ] && usage
   list_pagos "$2"
 elif [ $# -ge 2 ]; then
+  if [[ ! "$1" =~ ^[0-9]+$ ]]; then
+    echo "ERROR: pago_id debe ser un número entero positivo (recibido: '${1}')" >&2
+    exit 1
+  fi
   reset_pago "$1" "$2" "$3"
 else
   usage

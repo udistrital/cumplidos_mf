@@ -41,8 +41,19 @@ interface DocumentoSoporteRaw {
     Descripcion: string;
     Enlace: string;
     FechaCreacion: string;
+    Metadatos?: string;
   };
   Archivo: { file: string };
+}
+
+function parseObservaciones(metadatos: string | undefined): string {
+  if (!metadatos) return '';
+  try {
+    const parsed = JSON.parse(metadatos);
+    return typeof parsed?.Observaciones === 'string' ? parsed.Observaciones : '';
+  } catch {
+    return '';
+  }
 }
 
 @Component({
@@ -137,6 +148,13 @@ export class SoportesPanelComponent {
             archivoFile: d.Archivo?.file ?? '',
           })),
         );
+        // Pre-poblar observaciones guardadas desde Metadatos del MID
+        const obsInicial: Partial<Record<number, string>> = {};
+        docs.forEach((d) => {
+          const obs = parseObservaciones(d.Documento.Metadatos);
+          if (obs) obsInicial[d.Documento.Id] = obs;
+        });
+        this.observaciones.set(obsInicial);
         this.soportesCargando.set(false);
       },
       error: () => {
