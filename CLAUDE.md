@@ -126,6 +126,44 @@ nunca el valor literal.
 
 ---
 
+## Patrón sistémico del MID: descarte silencioso en bucles de enriquecimiento
+
+El MID construye sus respuestas enriqueciendo cada item de una lista con datos de
+servicios externos (Ágora, financiera_jbpm, WSO2). El patrón recurrente es:
+
+```go
+for _, item := range items {
+    resultado, err = servicioExterno(item)
+    if err == nil {
+        lista = append(lista, resultado)  // si falla → item descartado sin log
+    }
+}
+```
+
+Cuando cualquier servicio externo falla, el item se descarta silenciosamente.
+La lista resultante puede quedar vacía aunque el CRUD devuelva datos, y el MID
+responde `200 Data: null`. **Esta es la causa de todos los "Data: null" aparentes.**
+
+### Instancias conocidas
+
+| Helper / función | Servicio que falla | Estado |
+|---|---|---|
+| `contratos_contratista.go` → bucle GetRP | `financiera_jbpm` (ORA-00942 en pgtst) | **Fix** en `local/entorno-pruebas` — incluye con `NumeroRp=""` |
+| `contratos_contratista_dep_y_sup.go` → `getInfoPagoMensual` GetRP | `financiera_jbpm` (misma causa) | **Fix** en `local/entorno-pruebas` — incluye con `NumeroRp=""`. Afecta bandeja supervisor, bandeja ordenador y cumplidos revertibles |
+| `contratistas.go` `SolicitudesOrdenadorContratistas` → `getInfoPagoMensual` | `financiera_jbpm` | **Latente** — se activará al integrar bandeja ordenador (ya cubierto por el fix de `getInfoPagoMensual`) |
+| `contratos_contratista_dep_y_sup.go` `ContratosContratistaDependencia` → GetRP inline | `financiera_jbpm` | **Latente** — `return nil, outputError` (hard fail); afecta vista ordenador-dependencia |
+| `contratistas.go` `CertificacionCumplidosContratistas` → GetContrato | `administrative_pruebas` | **Latente** — `return nil, outputError` dentro del bucle |
+| `filtros_pagos_mensuales.go` línea 201 | Varias | **Latente** — sin activar aún |
+
+### Regla de corrección
+
+- Si el dato que falta es de `financiera_jbpm`: **ajuste de ambiente**, va en
+  `local/entorno-pruebas`, NO subir a master. Incluir con campo vacío (`NumeroRp=""`).
+- Si el dato que falta produce un panic por `Data:[{}]` → campo cero:
+  **defecto ofrecible a la oficina**, corregir con guard (`if Id == 0 { continue }`).
+
+---
+
 ## Riesgo conocido: patrón Data:[{}] en el MID
 
 `LimpiezaRespuestaRefactor` no tiene guarda contra respuesta vacía de Beego (`[{}]`).
