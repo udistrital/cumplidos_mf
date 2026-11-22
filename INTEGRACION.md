@@ -191,6 +191,21 @@ es un conjunto de datos sintético. De ahí dos reglas:
 | `cumplidos_crud` local | 8100 |
 | `cumplidos_mid` local | 8101 |
 
+### Política de seguridad de contenido (CSP) del Root — añadidos de desarrollo
+
+El Root define la CSP en `src/index.ejs`. La directiva base permite `https:` y
+`*.portaloas.udistrital.edu.co`, lo que cubre los servicios de producción y
+el gateway de pruebas.
+
+**Añadido solo para desarrollo**: `http://pruebasapi.intranetoas.udistrital.edu.co:8094`
+(URL directa del servicio `documento_crud` en VPN). Esta URL es `http` plano y no
+pasa por el gateway, por eso no encaja en ninguna regla base. En producción,
+`documento_crud` se consume a través del gateway (`*.portaloas.udistrital.edu.co`)
+y no requiere esta entrada.
+
+Si se sube `index.ejs` a un Root de producción, esta entrada puede eliminarse sin
+romper nada.
+
 ### Nota sobre el servidor de desarrollo
 
 El servidor de desarrollo necesita devolver el `index.html` para cualquier ruta

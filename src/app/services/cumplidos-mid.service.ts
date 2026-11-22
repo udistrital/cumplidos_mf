@@ -24,6 +24,12 @@ export class CumplidosMidService {
     );
   }
 
+  getSolicitudesOrdenador(documento: string) {
+    return this.http.get<unknown>(
+      `${this.base}/solicitudes_ordenador_contratistas/solicitudes/${documento}`,
+    );
+  }
+
   getInfoOrdenador(numeroContrato: string, vigencia: string) {
     return this.http.get<unknown>(
       `${this.base}/solicitudes_ordenador_contratistas/informacion_ordenador/${numeroContrato}/${vigencia}`,

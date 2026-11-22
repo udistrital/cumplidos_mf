@@ -78,3 +78,33 @@ Actualizar este archivo cada vez que se conecte o modifique una pantalla.
 - El rechazo no depende de `informacion_ordenador` — el supervisor puede rechazar aunque ese endpoint falle (patrón de degradación elegante).
 - Aprobación masiva: loop secuencial; los items ya aprobados se actualizan en la lista; los fallidos permanecen seleccionados y se muestra resumen al final.
 - `vigencia` en `PanelCumplidoData` se pasa como `String(item.vigencia)` para coincidir con la interfaz del panel.
+
+---
+
+## Pantalla: Bandeja del ordenador
+
+**Ruta:** `gestion-ordenador/bandeja`
+**Componente:** `src/app/gestion-ordenador/bandeja/bandeja-ordenador.component.ts` — `BandejaOrdenadorComponent`
+**Roles que la usan:** `ORDENADOR_DEL_GASTO`
+
+| Acción | Descripción | Método / mecanismo |
+|---|---|---|
+| Cargar solicitudes | Al entrar, carga todos los cumplidos asignados al ordenador autenticado (estado AS con `DocumentoResponsableId` = documento del ordenador) | `ngOnInit()` → `cargarSolicitudes()` → `midSvc.getSolicitudesOrdenador(doc)` |
+| Buscar | Campo de texto — filtra por nombre, documento, contrato o dependencia | signal `busqueda` (input event) + computed `cumplidosFiltrados` |
+| Ordenar por columna | Click en cabecera — alterna asc/desc por: dependencia, rubro, contrato, vigencia, mes, estado | `sortBy(col)` → signals `sortColumn` / `sortDirection` |
+| Seleccionar cumplido (checkbox) | Marca un cumplido AS para aprobación masiva | `toggleSelect(id)` → signal `selectedIds` |
+| Seleccionar todos los AS visibles | Checkbox "Seleccionar todos los pendientes" — marca/desmarca todos los AS del filtro actual | `toggleSelectAll()` → signal `selectedIds` |
+| Abrir panel de soportes | Botón "Revisar" (AS) o "Ver detalle" (otros estados) | `abrirPanel(item)` → signal `selectedItem` → computed `panelData` |
+| Cerrar panel | Botón ✕ del panel o click en el backdrop | `cerrarPanel()` → `selectedItem.set(null)` |
+| Ver documento soporte | Botón "Ver" en cada soporte del panel (si tiene archivo) | `SoportesPanelComponent.verDocumento()` → data URL base64 en iframe |
+| Aprobar cumplido (individual) | Botón "Aprobar" en el panel — AS → AP | `handleAprobar(id)` → confirmación → `aprobarUno()` → `getEstadoPagoMensualByCode('AP')` + `getInfoOrdenador()` + `crudSvc.updatePagoMensualAuditoria()` |
+| Rechazar cumplido | Botón "Rechazar" en el panel — AS → RO (no depende de `informacion_ordenador`) | `handleRechazar(id)` → confirmación (danger) → `getEstadoPagoMensualByCode('RO')` + intento no bloqueante de `getInfoOrdenador()` + `crudSvc.updatePagoMensualAuditoria()` |
+| Aprobar seleccionados (masivo) | Botón "Aprobar seleccionados" — aprueba todos los AS marcados en secuencia | `handleAprobarSeleccionados()` → confirmación → loop `aprobarUno()` → resumen si hay fallos parciales |
+
+### Notas de implementación
+
+- El panel recibe `[actionableEstados]="['AS']"` — las acciones Aprobar/Rechazar solo aparecen en ese estado.
+- En aprobación (AS→AP): `DocumentoResponsableId = getDocumento()` (el ordenador autenticado); `CargoResponsable = info.Cargo`; `CargoEjecutor = "ORDENADOR: " + info.Cargo` truncado a 69 chars. `getInfoOrdenador` es obligatorio para aprobar.
+- En rechazo (AS→RO): `DocumentoResponsableId = item.documentoPersonaId` (devuelve al contratista); `CargoResponsable = "CONTRATISTA"`. `getInfoOrdenador` es no bloqueante; fallback a `item.cargoResponsable`.
+- `DocumentoEjecutor` = `getDocumento()` siempre.
+- Aprobación masiva: loop secuencial; mismas reglas de manejo de errores parciales que el supervisor.

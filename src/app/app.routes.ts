@@ -31,6 +31,15 @@ export const routes: Routes = [
     canActivate: [roleGuard],
     data: { roles: ['SUPERVISOR'] },
   },
+  {
+    path: 'gestion-ordenador/bandeja',
+    loadComponent: () =>
+      import('./gestion-ordenador/bandeja/bandeja-ordenador.component').then(
+        (m) => m.BandejaOrdenadorComponent,
+      ),
+    canActivate: [roleGuard],
+    data: { roles: ['ORDENADOR_DEL_GASTO'] },
+  },
   { path: 'no-autorizado', component: NoAutorizadoComponent },
   { path: '**', component: EmptyRouteComponent },
 ];
