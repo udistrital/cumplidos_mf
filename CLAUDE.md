@@ -7,7 +7,22 @@ Roles de negocio: `CONTRATISTA`, `SUPERVISOR`, `ORDENADOR_DEL_GASTO`, `CONTROL_I
 
 ---
 
-## Estado actual (semana 16)
+## Referencia de actas de pasantía
+
+| Acta | Fechas |
+|---|---|
+| 12 | 19 al 23 de octubre |
+| 13 | 26 al 30 de octubre |
+| 14 | 16 al 20 de noviembre |
+| 15 | 23 al 27 de noviembre |
+
+Entre las actas 13 y 14 hubo una suspensión de dos semanas (2 al 13 de noviembre)
+por motivos ajenos al proyecto; la numeración de actas no coincide con el conteo
+de semanas del calendario.
+
+---
+
+## Estado al 22 de noviembre de 2026
 
 Scaffold completo y dos pantallas conectadas al backend real:
 

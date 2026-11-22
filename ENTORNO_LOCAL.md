@@ -1,7 +1,7 @@
 # ENTORNO_LOCAL.md
 
 Procedimiento para levantar el entorno de desarrollo de cumplidos desde cero.
-Actualizado: semana 16. Requiere acceso VPN a la intranet de la UD.
+Actualizado: 22 de noviembre de 2026. Requiere acceso VPN a la intranet de la UD.
 
 ---
 
