@@ -209,15 +209,17 @@ curl http://localhost:8101/v1/solicitudes_ordenador_contratistas/informacion_ord
               CDP 371/2025 FechaFin: 2025-10-06  Supervisor: 79777053  DEP: OAS
               NumeroRp: "" (pasa con fix local del MID)
 
-informacion_ordenador/302/2025  → 502 (gateway autenticacion.portaloas requiere token)
+informacion_ordenador/302/2025  → 502 (contrato_elaborado devuelve XML vacío en pruebas →
+                                  panic en index de slice de FechaRegistro → 502)
 ```
 
 **Notas:**
 - El fix local (`cumplidos_mid/local/entorno-pruebas`) incluye contratos con `NumeroRp=""`
   en lugar de descartarlos. Sin este fix, los tres contratistas devuelven vacío.
-- El ordenador del contrato 302/2025 no es resolvible localmente (gateway requiere token).
-  El endpoint `informacion_ordenador` llama a `administrativa_jbpm/contrato_elaborado` +
-  `agora/ordenadores/` — ambos detrás del gateway. Pendiente acceso desde la oficina.
+- `informacion_ordenador/302/2025` falla porque `contrato_elaborado/302/2025` devuelve XML
+  vacío en el WSO2 bus de pruebas — no es un problema de token.
+- El ordenador sí es resolvible vía `contrato/302/2025` (funciona) + `agora/ordenadores`:
+  **12550145 (ELVERTH SANTOS ROMERO, Vicerrector Administrativo y Financiero)** (ver §8).
 
 ---
 
@@ -258,8 +260,7 @@ dependencias_sic/99999999 → <DependenciasSic/> (vacío)
 
 **Mejor para cobertura de estados: `1014294957`**
 - Pagos en AP, AS, CD, PRS, RO, RS (6 estados)
-- Vigencia 2024 — contratos con pagos hasta diciembre probablemente pasan el filtro,
-  pero no es verificable desde la DB; usar 1023026828 si se necesita certeza
+- Vigencia 2024 — contratos filtrados (resultado real: Data: null — ver §7); útil solo para acceder a pagos por id
 
 **Mejor para estabilidad: `1023026828`**
 - Estados: AP, AS, CD, RO; vigencia 2025 — siempre pasa el filtro 2 años
@@ -276,8 +277,13 @@ dependencias_sic/99999999 → <DependenciasSic/> (vacío)
 
 ### ORDENADOR DEL GASTO
 
-**Documento: `79777053`** — mismo que el supervisor anterior
-- `dependencias_sic` devuelve 14 dependencias — acreditado como ordenador en SIC
+**Ordenador del contrato 302/2025: `12550145`** — ELVERTH SANTOS ROMERO, Vicerrector Administrativo y Financiero
+- Obtenido de `administrativa_pruebas/contrato/302/2025` → OrdenadorGasto.Id=97919 →
+  `agora/ordenadores/?query=IdOrdenador:97919` → Documento=12550145 (ver §8)
+- Período vigente: 2024-10-26 a 2026-12-31
+
+**Documento: `79777053`** — acreditado como ordenador en SIC, pero NO ordenador de 302/2025
+- `dependencias_sic` devuelve 14 dependencias — puede actuar como ordenador para sus dependencias
 - Para probar flujos independientes de supervisor y ordenador se necesitarían dos sesiones
 
 **Documento: `79671115`** — Vicerrector Administrativo y Financiero
@@ -308,3 +314,40 @@ endpoint devuelve vacío.
 | `administrativa_jbpm/dependencias_supervisor/:doc` | `99999999` | vacío — discrimina correctamente |
 | `administrativa_jbpm/dependencias_sic/:doc` | `79777053` | 14 dependencias — es ordenador en SIC |
 | `administrativa_jbpm/dependencias_sic/:doc` | `79671115` | vacío — no es ordenador en SIC |
+| `informacion_ordenador/302/2025` | — | 502 — `contrato_elaborado/302/2025` devuelve vacío en pruebas |
+
+---
+
+### 8 — Ordenador del gasto de 302/2025 (ejecutado 2026-11-18)
+
+```bash
+BASE_WSO2="http://busservicios.intranetoas.udistrital.edu.co:8282/wso2eiserver/services/administrativa_pruebas"
+BASE_AGORA="http://pruebasapi.intranetoas.udistrital.edu.co:8104/v1"
+
+curl "${BASE_WSO2}/contrato/302/2025"
+# → <ordenador_gasto><id>97919</id><nombre_ordenador>ELVERTH SANTOS ROMERO</nombre_ordenador>
+#     <rol_ordenador>VICERRECTOR ADMINISTRATIVO Y FINANCIERO</rol_ordenador></ordenador_gasto>
+
+curl "${BASE_AGORA}/ordenadores/?query=IdOrdenador:97919"
+# → Documento: 12550145, Nombre: ELVERTH SANTOS ROMERO
+#   Período vigente: 2024-10-26 → 2026-12-31
+```
+
+**Resultado:** el ordenador del gasto del contrato 302/2025 es **`12550145`** (Vicerrector A&F).
+`79777053` (supervisor/jefe OAS) no es el ordenador de este contrato.
+
+**Por qué `informacion_ordenador/302/2025` da 502:**
+El endpoint llama a `contrato_elaborado/302/2025` (WSO2 bus) → retorna XML vacío en pruebas →
+el MID intenta `strings.Split(FechaRegistro, "+")` sobre string vacío → index out of range → panic → 502.
+No es un problema de token; es un dato ausente en `contrato_elaborado` para este contrato en pgtst.
+
+**Estado de financiera_jbpm (verificado con token 2026-11-18):**
+- Gateway `autenticacion.../apioas/administrativa_jbpm/v1/contrato/302/2025` → **504 timeout**
+  (el MID usa correctamente el bus WSO2 directo para administrativa_jbpm).
+- Gateway `autenticacion.../apioas/financiera_jbpm/v1/cdprp/371/2025/01` → **404 "No matching resource"**
+  (el servicio no está publicado con esa ruta en el gateway).
+- WSO2 bus `financiera_pruebas/cdprp/371/2025/01` → ORA-00942 (tabla ausente en schema pgtst).
+- El MID no reenvía el Bearer del usuario: `getJsonWSO2Test()` solo añade `Accept: application/json`.
+  Pasarle el token al MID no resuelve nada.
+- **Acción real pendiente**: solicitar a la oficina la URL correcta del servicio financiero, o
+  arreglar el schema de pruebas en WSO2 bus.

@@ -14,7 +14,7 @@ Scaffold completo y dos pantallas conectadas al backend real:
 | Pantalla | Ruta | Estado |
 |---|---|---|
 | Lista de contratos | `gestion-contratista/contratos` | Compilada; muestra empty state por bloqueo en financiera_jbpm (ver abajo) |
-| Detalle de soporte | `gestion-contratista/detalle-soporte/:pagoMensualId` | Conectada al CRUD; documentos del MID dan 502 local |
+| Detalle de soporte | `gestion-contratista/detalle-soporte/:pagoMensualId` | Conectada al CRUD y al MID; documentos y soportes funcionales (fix Documento==0 aplicado) |
 
 ---
 
@@ -66,8 +66,8 @@ El entorno local corre Node.js 22.23.5 (instalado via `nvm`). Usar `nvm use 22.2
 ## Archivos clave
 
 ```
-src/environments/environment.ts          URLs locales CRUD :8100, MID :8101 + DEV_DOCUMENTO_OVERRIDE + DEV_ROLES_OVERRIDE
-src/environments/environment.prod.ts     Sin DEV_DOCUMENTO_OVERRIDE (intencional)
+src/environments/environment.ts          URLs locales CRUD :8100, MID :8101
+src/environments/environment.prod.ts     URLs de producción (sin overrides)
 src/app/utils/auth.util.ts               getToken, getDocumento, getRoles, getCorreo, getNombre
 src/app/utils/auth.interceptor.ts        Bearer automático vía HttpInterceptorFn
 src/app/utils/api.util.ts                extractData<T>: normaliza Data:[{}] → null
@@ -81,7 +81,21 @@ src/app/shared/layout.ts                 MAIN_WIDE, MAIN_NARROW
 
 ## Regla de seguridad
 
-Las credenciales van **exclusivamente por variable de entorno**. Nunca escribir
+Las credenciales van **exclusivamente por variable de entorno**.
+
+---
+
+## Regla sobre el servicio de configuración institucional
+
+`configuracion_crud_api` es un servicio **compartido sin separación de ambientes**.
+Escribir en él afecta el sistema en producción.
+
+- **Consultar** (GET): libre — no tiene efectos secundarios.
+- **Crear, modificar o eliminar** aplicaciones, opciones de menú o perfiles:
+  solo cuando el responsable del proyecto lo pida de forma explícita para un
+  cambio concreto. Nunca por iniciativa propia.
+
+--- Nunca escribir
 contraseñas, tokens ni secretos en archivos versionados, ni siquiera en comentarios
 o ejemplos de documentación. En scripts de ejemplo usar `os.environ["VARIABLE"]`,
 nunca el valor literal.
@@ -97,34 +111,43 @@ nunca el valor literal.
 
 ---
 
-## Overrides de desarrollo
+## Riesgo conocido: patrón Data:[{}] en el MID
 
-`environment.ts` tiene dos overrides de sesión (solo en dev):
+`LimpiezaRespuestaRefactor` no tiene guarda contra respuesta vacía de Beego (`[{}]`).
+Cuando el CRUD no encuentra registros devuelve `{"Data":[{}]}`, que deserializa como
+un slice de un elemento con todos los campos en valor cero.
 
-- `DEV_DOCUMENTO_OVERRIDE: '1030672927'` — sobrescribe el documento del usuario autenticado.
-- `DEV_ROLES_OVERRIDE: ['CONTRATISTA']` — sobrescribe los roles del usuario autenticado.
-
-`environment.prod.ts` no tiene estas propiedades (el cast TypeScript devuelve `undefined`).
-Cambiar el valor de `DEV_ROLES_OVERRIDE` para probar otros roles.
-**Eliminar ambos cuando ya no sean necesarios.**
+- **Corregido** en `helpers/contratistas.go` (guard `Documento==0` para soportes).
+- **Riesgo medio** en `helpers/informe.go` (~líneas 243 y 281): después de
+  `LimpiezaRespuestaRefactor` se usa `strconv.Itoa(actEsp.Id)` para construir una
+  URL, o `informe[0].PagoMensualId.Id` como FK. Si la respuesta es `[{}]`, el Id
+  vale `0`, la llamada al endpoint `/actividadespecifica/0` puede devolver un
+  objeto de error, y el intento de deserializarlo en el tipo esperado produce
+  `json: cannot unmarshal object` → 502. **No está bloqueando ahora** porque la
+  pantalla del informe de gestión no está conectada. Corregir con el mismo patrón
+  (`if Id == 0 { continue }`) cuando se integre esa pantalla.
 
 ---
 
 ## Bloqueo activo: financiera_jbpm
 
-El endpoint `contratos_contratista` del MID llama internamente a `financiera_jbpm/cdprp/...`
-a través del gateway `autenticacion.portaloas.udistrital.edu.co`, que requiere token de sesión.
-Sin token válido, cada contrato que pasa el filtro de 2 años es descartado (`continue` en el loop)
-y el resultado final es vacío.
+El MID llama a `financiera_jbpm/cdprp/...` usando `getJsonWSO2Test()`, que **no añade
+Authorization**. El MID no reenvía el Bearer del usuario ni usa credencial de servicio.
+Sin autenticación, el gateway rechaza la llamada y cada contrato se descarta.
 
-- El servicio `financiera` existe en el bus WSO2 (`busservicios.intranetoas...`) pero da
-  `ORA-00942: table or view does not exist` — la tabla no existe en el schema de pruebas.
+Verificado (2026-11-18):
+- Gateway `autenticacion.portaloas.udistrital.edu.co/apioas/financiera_jbpm/v1/cdprp/...`
+  → **404 "No matching resource"** con y sin token. El servicio no está registrado con
+  esa ruta en el gateway.
+- Bus WSO2 `busservicios.intranetoas.../services/financiera_pruebas/cdprp/...`
+  → `ORA-00942: table or view does not exist` — la tabla no existe en el schema de pruebas.
 - `financiera_produccion` en el mismo bus da timeout.
 - **Fix local** (rama `cumplidos_mid/local/entorno-pruebas`, NO subir a master): incluye
   contratos con `NumeroRp=""` en lugar de descartar. Con este fix, `contratos_contratista`
   devuelve resultados para 1023026828 (305/2025) y 1030672927 (302/2025).
-- **Acción pendiente**: solicitar a la oficina acceso al bus para `financiera` en pruebas,
-  o un servicio equivalente sin auth de gateway.
+- **Acción pendiente**: solicitar a la oficina la URL correcta del servicio `financiera_jbpm`
+  (el path `/apioas/financiera_jbpm/v1/` no está en el gateway); o acceso al bus WSO2 en pruebas.
+- **Pasarle el token al MID no resuelve nada** — el MID no lo propaga a las llamadas salientes.
 
 ---
 
@@ -137,7 +160,9 @@ y el resultado final es vacío.
 | 94271 | 302-2025 | Marzo (3) | 2025 | CD (editable) | 1030672927 |
 
 - **Supervisor**: `79777053` (DEP626 OAS; supervisa contrato 302/2025; pago 94270 en PRS esperando su revisión)
-- **Ordenador**: `79777053` también (`dependencias_sic` devuelve 14 deps) — mismo documento para ambos roles en pruebas
+- **Ordenador del contrato 302/2025**: `12550145` (ELVERTH SANTOS ROMERO, Vicerrector Administrativo y Financiero)
+  — obtenido de `administrativa_pruebas/contrato/302/2025` → OrdenadorGasto.Id=97919 → `agora/ordenadores`
+  — **`79777053` NO es el ordenador de este contrato**, aunque `dependencias_sic` le devuelva 14 deps
 - `79671115` es **solo supervisor** (PRO196); `dependencias_sic` devuelve vacío — NO es ordenador del gasto
 - **Contratista de prueba**: `1030672927` — con fix local del MID (rama `local/entorno-pruebas`) aparece en lista
 - Ver `USUARIOS_PRUEBA.md` para tabla completa con cédulas por rol y queries de verificación

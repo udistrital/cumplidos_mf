@@ -1,16 +1,8 @@
-import { environment } from '../../environments/environment';
-
 export function getToken(): string | null {
   return localStorage.getItem('access_token');
 }
 
 export function getDocumento(): string | null {
-  // En desarrollo, DEV_DOCUMENTO_OVERRIDE toma precedencia sobre la sesión real.
-  // En producción, environment.prod.ts no tiene esta propiedad y el cast
-  // devuelve undefined, por lo que la condición es falsa.
-  if ((environment as { DEV_DOCUMENTO_OVERRIDE?: string }).DEV_DOCUMENTO_OVERRIDE) {
-    return (environment as { DEV_DOCUMENTO_OVERRIDE?: string }).DEV_DOCUMENTO_OVERRIDE!;
-  }
   try {
     const raw = localStorage.getItem('user');
     if (!raw) return null;
@@ -22,11 +14,6 @@ export function getDocumento(): string | null {
 }
 
 export function getRolesUsuario(): string[] {
-  // En desarrollo, DEV_ROLES_OVERRIDE toma precedencia sobre la sesión real.
-  // En producción, environment.prod.ts no tiene esta propiedad.
-  if ((environment as { DEV_ROLES_OVERRIDE?: string[] }).DEV_ROLES_OVERRIDE?.length) {
-    return (environment as { DEV_ROLES_OVERRIDE?: string[] }).DEV_ROLES_OVERRIDE!;
-  }
   try {
     const raw = localStorage.getItem('user');
     if (!raw) return [];
