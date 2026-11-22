@@ -17,4 +17,16 @@ export class CumplidosMidService {
       `${this.base}/contratos_contratista/documentos_pago_mensual/${pagoMensualId}`,
     );
   }
+
+  getSolicitudesSupervisor(documento: string) {
+    return this.http.get<unknown>(
+      `${this.base}/solicitudes_supervisor_contratistas/${documento}`,
+    );
+  }
+
+  getInfoOrdenador(numeroContrato: string, vigencia: string) {
+    return this.http.get<unknown>(
+      `${this.base}/solicitudes_ordenador_contratistas/informacion_ordenador/${numeroContrato}/${vigencia}`,
+    );
+  }
 }

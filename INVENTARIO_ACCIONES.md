@@ -47,3 +47,34 @@ Actualizar este archivo cada vez que se conecte o modifique una pantalla.
 - `esEditable()` = `true` cuando `estadoCodigo` es `CD` o `RS`; en otro estado la zona de carga y el botón de envío no se muestran.
 - `puedeEnviar()` requiere: ítem seleccionado, al menos un archivo válido (excepto en estado `RS`), y que no esté `esInforme()`.
 - `enviarARevision()` está parcialmente implementado (el PUT/POST está pendiente — ver TODO en el código).
+
+---
+
+## Pantalla: Bandeja del supervisor
+
+**Ruta:** `gestion-supervisor/bandeja`
+**Componente:** `src/app/gestion-supervisor/bandeja/bandeja-supervisor.component.ts` — `BandejaSupervisorComponent`
+**Roles que la usan:** `SUPERVISOR`
+
+| Acción | Descripción | Método / mecanismo |
+|---|---|---|
+| Cargar solicitudes | Al entrar, carga todos los cumplidos asignados al supervisor autenticado | `ngOnInit()` → `cargarSolicitudes()` → `midSvc.getSolicitudesSupervisor(doc)` |
+| Buscar | Campo de texto — filtra por nombre, documento, contrato o dependencia | signal `busqueda` (input event) + computed `cumplidosFiltrados` |
+| Ordenar por columna | Click en cabecera — alterna asc/desc por: dependencia, rubro, contrato, vigencia, mes, estado | `sortBy(col)` → signals `sortColumn` / `sortDirection` |
+| Seleccionar cumplido (checkbox) | Marca un cumplido PRS para aprobación masiva | `toggleSelect(id)` → signal `selectedIds` |
+| Seleccionar todos los PRS visibles | Checkbox "Seleccionar todos los pendientes" — marca/desmarca todos los PRS del filtro actual | `toggleSelectAll()` → signal `selectedIds` |
+| Abrir panel de soportes | Botón "Revisar" (PRS) o "Ver detalle" (otros estados) | `abrirPanel(item)` → signal `selectedItem` → computed `panelData` |
+| Cerrar panel | Botón ✕ del panel o click en el backdrop | `cerrarPanel()` → `selectedItem.set(null)` |
+| Ver documento soporte | Botón "Ver" en cada soporte del panel (si tiene archivo) | `SoportesPanelComponent.verDocumento()` → data URL base64 en iframe |
+| Enviar observaciones per-documento | Textarea por soporte → botón "Enviar observaciones" (con confirmación previa) | `SoportesPanelComponent.enviarObservacion()` → `docSvc.getDocumento()` + `docSvc.updateDocumento()` |
+| Aprobar cumplido (individual) | Botón "Aprobar" en el panel — PRS → AS | `handleAprobar(id)` → confirmación → `aprobarUno()` → `getEstadoPagoMensualByCode('AS')` + `getInfoOrdenador()` + `crudSvc.updatePagoMensualAuditoria()` |
+| Rechazar cumplido | Botón "Rechazar" en el panel — PRS → RS (no depende de `informacion_ordenador`) | `handleRechazar(id)` → confirmación (danger) → `getEstadoPagoMensualByCode('RS')` + intento no bloqueante de `getInfoOrdenador()` + `crudSvc.updatePagoMensualAuditoria()` |
+| Aprobar seleccionados (masivo) | Botón "Aprobar seleccionados" — aprueba todos los PRS marcados en secuencia | `handleAprobarSeleccionados()` → confirmación → loop `aprobarUno()` → resumen si hay fallos parciales |
+
+### Notas de implementación
+
+- `DocumentoEjecutor` = `getDocumento()` siempre — es un campo de auditoría (quién ejecutó la acción), no quién figura en el contrato. Si difiere de `DocumentoSupervisor` del contrato se emite `console.warn` pero no se bloquea la operación.
+- `CargoEjecutor` = `"SUPERVISOR: " + infoOrdenador.CargoSupervisor` truncado a 69 caracteres. En rechazo, si `getInfoOrdenador` falla se usa `item.cargoResponsable` como fallback.
+- El rechazo no depende de `informacion_ordenador` — el supervisor puede rechazar aunque ese endpoint falle (patrón de degradación elegante).
+- Aprobación masiva: loop secuencial; los items ya aprobados se actualizan en la lista; los fallidos permanecen seleccionados y se muestra resumen al final.
+- `vigencia` en `PanelCumplidoData` se pasa como `String(item.vigencia)` para coincidir con la interfaz del panel.

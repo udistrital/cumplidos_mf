@@ -175,10 +175,12 @@ Verificado (2026-11-18):
 | 94271 | 302-2025 | Marzo (3) | 2025 | CD (editable) | 1030672927 |
 
 - **Supervisor**: `79777053` (DEP626 OAS; supervisa contrato 302/2025; pago 94270 en PRS esperando su revisión)
-- **Ordenador del contrato 302/2025**: `12550145` (ELVERTH SANTOS ROMERO, Vicerrector Administrativo y Financiero)
-  — obtenido de `administrativa_pruebas/contrato/302/2025` → OrdenadorGasto.Id=97919 → `agora/ordenadores`
-  — **`79777053` NO es el ordenador de este contrato**, aunque `dependencias_sic` le devuelva 14 deps
-- `79671115` es **solo supervisor** (PRO196); `dependencias_sic` devuelve vacío — NO es ordenador del gasto
+- **Ordenador del contrato 302/2025**:
+  - Quién **firmó el contrato**: `12550145` (ELVERTH SANTOS ROMERO) — IdOrdenador=97919 en Ágora, RolId=3
+  - Quién **ocupa el cargo ahora** (resultado de `informacion_ordenador/302/2025`): **`79671115`** (JOSE IGNACIO RODRIGUEZ MOLANO, VICERRECTOR ADMINISTRATIVO Y FINANCIERO)
+  - Ágora usa dos pasos (RFC 45758): paso 1 obtiene el RolId del ordenador que firmó; paso 2 busca quién ocupa ese rol *actualmente*. El endpoint siempre devuelve el titular vigente, no quién firmó. En pgtst hay fila de prueba (`FechaInicio:2025-10-03`) que coloca a 79671115 como VICERRECTOR actual.
+  - Consecuencia: la bandeja del ordenador filtra por `pago_mensual.DocumentoResponsableId`, que se escribe con el resultado del endpoint (`79671115`), no con quién firmó (`12550145`). **El usuario de prueba del ordenador es `79671115`**.
+  - `dependencias_sic` NO es el criterio de filtrado de la bandeja — es irrelevante para esta decisión.
 - **Contratista de prueba**: `1030672927` — con fix local del MID (rama `local/entorno-pruebas`) aparece en lista
 - Ver `USUARIOS_PRUEBA.md` para tabla completa con cédulas por rol y queries de verificación
 

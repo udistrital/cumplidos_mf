@@ -3,4 +3,5 @@ export const environment = {
   // Producción: URLs a definir cuando se registre en el Root. No usadas todavía.
   CUMPLIDOS_MID_URL: '',
   CUMPLIDOS_CRUD_URL: '',
+  DOCUMENTO_CRUD_URL: 'https://autenticacion.portaloas.udistrital.edu.co/apioas/documento_crud/v2',
 };

@@ -96,13 +96,7 @@ const INFORME_ITEM_CODIGO = 'IGYCC';
 
 const MAX_FILE_MB = 1;
 
-// Truncamiento de campos de auditoría — regla de dominio permanente.
-// CargoEjecutor y DocumentoEjecutor se truncan a 69 chars en cualquier
-// transición de estado (POST/PUT). No cambiar sin revisar DIAGNOSTICO_ARQUITECTURA.md.
-const MAX_EXECUTOR_FIELD = 69;
-export function truncateExecutorField(value: string): string {
-  return value.slice(0, MAX_EXECUTOR_FIELD);
-}
+export { truncateExecutorField } from '../../utils/domain.util';
 
 @Component({
   selector: 'app-detalle-soporte',

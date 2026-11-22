@@ -21,4 +21,14 @@ export class CumplidosCrudService {
       `${this.base}/item_informe_tipo_contrato?query=TipoContratoId:${tipoContratoId}&limit=0`,
     );
   }
+
+  getEstadoPagoMensualByCode(codigoAbreviacion: string) {
+    return this.http.get<unknown>(
+      `${this.base}/estado_pago_mensual/?query=CodigoAbreviacion:${codigoAbreviacion}&limit=1`,
+    );
+  }
+
+  updatePagoMensualAuditoria(id: number, body: unknown) {
+    return this.http.put<unknown>(`${this.base}/pago_mensual/${id}`, body);
+  }
 }
