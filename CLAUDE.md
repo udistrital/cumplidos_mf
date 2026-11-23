@@ -117,6 +117,40 @@ nunca el valor literal.
 
 ---
 
+## Regla de migración de pantallas
+
+Al migrar cualquier pantalla, la referencia de interfaz es **siempre**
+`propuestas-interfaz-spa`. El sistema actual (`cumplidos_cliente`) sirve únicamente
+para entender el comportamiento y los servicios que consume, **nunca** para la interfaz.
+
+Proceso obligatorio antes de construir:
+1. Leer el componente correspondiente en `propuestas-interfaz-spa`.
+2. Inventario explícito: estructura, columnas, controles, filtros, textos y estados.
+3. Mapear qué datos entrega el servicio y cuáles faltan.
+
+Proceso obligatorio después de construir:
+- Comparar lo construido contra el prototipo y reportar las diferencias sin que se pidan.
+- Si un dato no lo entrega el servicio: dejar la columna con marcador (`'—'`) y reportarlo.
+  **Nunca eliminar una columna por falta de dato.**
+
+---
+
+## Limitaciones de datos conocidas (confirmadas en entorno local)
+
+- **Nombre del contratista** solo viene empaquetado dentro de respuestas de bandeja
+  (`solicitudes_supervisor_contratistas`, `solicitudes_ordenador_contratistas`).
+  No existe un endpoint accesible desde el frontend que resuelva nombre por número
+  de documento. Ágora tiene `informacion_proveedor`, pero solo lo consume el MID internamente.
+  En vistas sin bandeja (p. ej. `cumplidos-aprobados`) el nombre no se puede mostrar en tabla.
+
+- **Filtro de 2 años en `contratos_contratista`** (`contratos_contratista.go` línea 30):
+  en producción solo devuelve contratos con `FechaFin` dentro de los últimos 2 años.
+  Golpea con más fuerza a **cumplidos aprobados** que a cualquier otra pantalla, porque
+  es la vista histórica y los pagos AP más antiguos no encontrarán su dependencia vía
+  `getContratosContratista`. En dev este filtro está desactivado (`if true ||...`).
+
+---
+
 ## Reglas de dominio (NO cambiar sin revisar DIAGNOSTICO_ARQUITECTURA.md)
 
 - Estado: siempre por `CodigoAbreviacion` (`CD`, `PRS`, `AS`, `AP`, `RS`, `RO`), nunca por Id numérico
@@ -161,6 +195,26 @@ responde `200 Data: null`. **Esta es la causa de todos los "Data: null" aparente
   `local/entorno-pruebas`, NO subir a master. Incluir con campo vacío (`NumeroRp=""`).
 - Si el dato que falta produce un panic por `Data:[{}]` → campo cero:
   **defecto ofrecible a la oficina**, corregir con guard (`if Id == 0 { continue }`).
+
+---
+
+## Defecto del CRUD ofrecible a la oficina
+
+| Componente | Defecto | Evidencia | Impacto |
+|---|---|---|---|
+| `cumplidos_crud` — Beego ORM timezone | El ORM no reconoce el formato POSIX de la zona horaria del servidor PG. Log de arranque: `[ORM] Detect DB timezone: <-05>+05 unknown time zone <-05>+05`. Al no reconocerla, las conversiones internas desplazan toda escritura de `timestamp without time zone` en −5 h. | Consola de arranque del CRUD en entorno local. | Toda marca de tiempo que el sistema escribe en tablas con `timestamp without time zone` queda almacenada 5 h antes de lo que el usuario ingresó. Workaround activo: `compensarDesfaseORM()` en `parametrizacion-fechas.component.ts` suma +5 h antes de enviar. **Corrección**: configurar la zona en PostgreSQL como `America/Bogota` en lugar del formato POSIX `<-05>+05`, o bien via `ALTER DATABASE udistrital_administrativa SET timezone TO 'America/Bogota'`. |
+
+---
+
+## Defectos del MID ofrecibles a la oficina
+
+Defectos confirmados en el MID que no son ajustes de ambiente — afectan producción.
+Documentar con detalle para facilitar la corrección por la oficina.
+
+| Componente | Defecto | Descripción técnica | Impacto |
+|---|---|---|---|
+| `helpers/contratistas.go` → `TraerInfoOrdenador` | Panic cuando `contrato_elaborado` devuelve FechaRegistro vacía | `strings.Split(FechaRegistro, "+")` sobre cadena vacía → panic → 502. **Fix** en `local/entorno-pruebas`: guard + fallback a `GetContrato`. | Bandeja del ordenador revienta para contratos sin fecha en el elaborado |
+| `controllers/solicitudes_ordenador_contratistas.go` → `AprobarMultiplesPagosContratistas` | Cuerpo incorrecto al llamar al CRUD | El handler llama a `helpers.AprobacionPagosContratistas(v)` que hace `sendJson(CRUD+"/tr_aprobacion_masiva_pagos", "POST", &response, pagos_mensuales)` donde `pagos_mensuales` es `[]*models.PagoMensual`. El CRUD espera `models.ArregloPagoMensualAuditoria` (`{Pagos: [...], CargoEjecutor: string, DocumentoEjecutor: string}`). El deserializador del CRUD recibe un array donde espera un objeto → `400 Bad Request` o bien json unmarshal silencioso con campos a cero. El endpoint `/aprobar_pagos` del MID está efectivamente roto. El legacy llama al CRUD directo; nuestro MF también. | La aprobación masiva de la bandeja del ordenador no puede usarse vía MID. Workaround: llamar al CRUD directamente desde el MF. |
 
 ---
 

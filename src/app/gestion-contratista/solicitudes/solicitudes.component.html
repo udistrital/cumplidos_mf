@@ -1,0 +1,250 @@
+<div class="min-h-screen bg-gray-50">
+
+  <!-- ── Nueva solicitud panel ──────────────────────────────────────────────── -->
+  <div class="border-b border-gray-200 bg-white px-4 sm:px-6 lg:px-8">
+    <div class="mx-auto max-w-7xl py-4">
+      <p class="mb-2.5 text-xs font-semibold uppercase tracking-wider text-gray-400">
+        Nueva solicitud
+      </p>
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-medium text-gray-600" for="sel-anio">Año</label>
+          <app-single-select
+            id="sel-anio"
+            [options]="aniosOptions"
+            [value]="formAnioStr()"
+            placeholder="— año —"
+            (valueChange)="setFormAnio($event)"
+          />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-medium text-gray-600" for="sel-mes">Mes</label>
+          <app-single-select
+            id="sel-mes"
+            [options]="mesesOptions"
+            [value]="formMesStr()"
+            placeholder="— mes —"
+            (valueChange)="setFormMes($event)"
+          />
+        </div>
+        <button [class]="primaryBtnCls" (click)="crearSolicitud()" type="button" [disabled]="creando()">
+          @if (creando()) {
+            <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+            </svg>
+            Creando…
+          } @else {
+            Crear solicitud
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none"
+                 stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 3v10M3 8h10"/>
+            </svg>
+          }
+        </button>
+        @if (formError()) {
+          <p class="self-end text-sm text-red-600" role="alert">{{ formError() }}</p>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Tab rail ───────────────────────────────────────────────────────────── -->
+  <nav class="border-b border-gray-200 bg-white px-4 sm:px-6 lg:px-8"
+       aria-label="Filtrar solicitudes">
+    <div class="mx-auto max-w-7xl">
+      <app-tab-bar
+        [tabs]="tabItems()"
+        [active]="filtroActivo()"
+        (activeChange)="filtroActivo.set($any($event))"
+      />
+    </div>
+  </nav>
+
+  <!-- ── Main ────────────────────────────────────────────────────────────────── -->
+  <main [class]="mainCls">
+
+    <!-- Error de carga -->
+    @if (errorCarga()) {
+      <div class="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
+        <svg class="mt-0.5 h-5 w-5 shrink-0 text-red-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z" clip-rule="evenodd"/>
+        </svg>
+        <p class="text-sm text-red-700">No se pudo cargar la lista de solicitudes. Verifique su conexión y recargue la página.</p>
+      </div>
+    }
+
+    <!-- Empty state -->
+    @else if (!cargando() && solicitudesFiltradas().length === 0) {
+      <app-empty-state
+        [title]="filtroActivo() === 'accion' ? 'Sin solicitudes pendientes' : 'Sin solicitudes'"
+        [description]="filtroActivo() === 'accion' ? 'No hay solicitudes que requieran acción.' : 'No tiene solicitudes registradas para este contrato.'"
+      >
+        <svg class="h-8 w-8 text-gray-400" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.5"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+        </svg>
+      </app-empty-state>
+    }
+
+    <!-- Tabla genérica (maneja su propio skeleton cuando loading=true) -->
+    @else {
+      <app-data-table
+        [columns]="tableColumns"
+        [rows]="solicitudesFiltradas()"
+        [loading]="cargando()"
+        [skeletonRows]="3"
+        ariaLabel="Solicitudes de cumplido"
+        [sortColumn]="sortColumn()"
+        [sortDirection]="sortDirection()"
+        [footerText]="footerText()"
+        [filterValues]="colFilterValues()"
+        (sortChange)="sortBy($event)"
+        (filterChange)="onColFilterChange($event)"
+      >
+        <!-- ── Celdas desktop ── -->
+        <ng-template appTableRow let-sol>
+
+          <!-- N° Contrato -->
+          <td class="whitespace-nowrap py-4 pl-5 pr-3 text-center">
+            <span class="tabular-nums text-sm font-medium text-gray-900">{{ numeroContrato }}</span>
+          </td>
+
+          <!-- CDP -->
+          <td class="hidden px-3 py-4 text-center lg:table-cell">
+            <span class="tabular-nums text-sm text-gray-600">{{ cdp }}</span>
+          </td>
+
+          <!-- Vigencia CDP -->
+          <td class="hidden px-3 py-4 text-center lg:table-cell">
+            <span class="tabular-nums text-sm text-gray-600">{{ vigenciaCdp }}</span>
+          </td>
+
+          <!-- Año -->
+          <td class="px-3 py-4 text-center">
+            <span class="tabular-nums text-sm text-gray-900">{{ sol.ano }}</span>
+          </td>
+
+          <!-- Mes -->
+          <td class="px-3 py-4 text-center">
+            <span class="text-sm text-gray-700">{{ sol.mesNombre }}</span>
+          </td>
+
+          <!-- Fecha creación -->
+          <td class="px-3 py-4 text-center">
+            <span class="tabular-nums text-sm text-gray-500">{{ sol.fechaCreacion }}</span>
+          </td>
+
+          <!-- Estado -->
+          <td class="px-3 py-4 text-center">
+            <app-estado-chip [estado]="sol.estado" />
+          </td>
+
+          <!-- Acción -->
+          <td class="py-4 pl-3 pr-5 text-center">
+            <button
+              [class]="accionBtnClass(sol.estado)"
+              (click)="verSoporte(sol.pagoMensualId)"
+              type="button"
+              [attr.aria-label]="accionBtnLabel(sol.estado) + ' — ' + sol.mesNombre + ' ' + sol.ano"
+            >
+              @if (sol.estado === 'CD') {
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
+                     stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 11V3"/>
+                  <path d="M5 6l3-3 3 3"/>
+                  <path d="M3 13h10"/>
+                </svg>
+                Cargar soportes
+              } @else if (sol.estado === 'RS') {
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
+                     stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 2l4 4-8 8H2v-4l8-8z"/>
+                </svg>
+                Corregir soportes
+              } @else {
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
+                     stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="8" cy="8" r="3"/>
+                  <path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/>
+                </svg>
+                Ver detalle
+              }
+            </button>
+          </td>
+
+        </ng-template>
+
+        <!-- ── Tarjetas mobile ── -->
+        <ng-template appTableCard let-sol>
+          <li class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="p-4">
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-sm font-semibold text-gray-900">
+                  {{ sol.mesNombre }} {{ sol.ano }}
+                </span>
+                <app-estado-chip [estado]="sol.estado" />
+              </div>
+              <p class="mt-1 text-xs text-gray-400">Creado el {{ sol.fechaCreacion }}</p>
+              <dl class="mt-2 grid grid-cols-3 gap-x-2 gap-y-1.5 border-t border-gray-100 pt-2">
+                <div>
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">Contrato</dt>
+                  <dd class="tabular-nums mt-0.5 text-xs text-gray-700">{{ numeroContrato }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">CDP</dt>
+                  <dd class="tabular-nums mt-0.5 text-xs text-gray-700">{{ cdp }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">Vig. CDP</dt>
+                  <dd class="tabular-nums mt-0.5 text-xs text-gray-700">{{ vigenciaCdp }}</dd>
+                </div>
+              </dl>
+              <div class="mt-4">
+                <button
+                  [class]="accionBtnFullClass(sol.estado)"
+                  (click)="verSoporte(sol.pagoMensualId)"
+                  type="button"
+                  [attr.aria-label]="accionBtnLabel(sol.estado) + ' — ' + sol.mesNombre + ' ' + sol.ano"
+                >
+                  @if (sol.estado === 'CD') {
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none"
+                         stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M8 11V3"/>
+                      <path d="M5 6l3-3 3 3"/>
+                      <path d="M3 13h10"/>
+                    </svg>
+                    Cargar soportes
+                  } @else if (sol.estado === 'RS') {
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none"
+                         stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M10 2l4 4-8 8H2v-4l8-8z"/>
+                    </svg>
+                    Corregir soportes
+                  } @else {
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none"
+                         stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="8" cy="8" r="3"/>
+                      <path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/>
+                    </svg>
+                    Ver detalle
+                  }
+                </button>
+              </div>
+            </div>
+          </li>
+        </ng-template>
+
+      </app-data-table>
+    }
+
+  </main>
+</div>

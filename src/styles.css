@@ -1,1 +1,8 @@
 @import 'tailwindcss';
+
+@layer base {
+  ::selection {
+    background-color: #731514;
+    color: #ffffff;
+  }
+}

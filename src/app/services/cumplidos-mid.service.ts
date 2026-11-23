@@ -35,4 +35,28 @@ export class CumplidosMidService {
       `${this.base}/solicitudes_ordenador_contratistas/informacion_ordenador/${numeroContrato}/${vigencia}`,
     );
   }
+
+  getDependenciasSupervisor(documento: string) {
+    return this.http.get<unknown>(
+      `${this.base}/solicitudes_supervisor_contratistas/dependencias/${documento}`,
+    );
+  }
+
+  getDependenciasOrdenador(documento: string) {
+    return this.http.get<unknown>(
+      `${this.base}/solicitudes_ordenador_contratistas/dependencias/${documento}`,
+    );
+  }
+
+  getCumplidosRevertibles(documento: string) {
+    return this.http.get<unknown>(
+      `${this.base}/solicitudes_ordenador_contratistas/cumplidos_revertibles/${documento}`,
+    );
+  }
+
+  validarPeriodoCarga(dependencia: string, anio: string, mes: string) {
+    return this.http.get<unknown>(
+      `${this.base}/validacion_periodo_carga_cumplido/${dependencia}/${anio}/${mes}`,
+    );
+  }
 }

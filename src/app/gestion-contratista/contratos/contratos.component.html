@@ -1,12 +1,6 @@
 <div class="min-h-screen bg-gray-50">
   <main [class]="mainCls">
 
-    <!-- ── Encabezado de sección ─────────────────────────────────────────── -->
-    <div class="mb-6">
-      <h2 class="text-lg font-semibold text-gray-900">Mis contratos</h2>
-      <p class="mt-0.5 text-sm text-gray-500">Contratos activos asociados a su número de documento.</p>
-    </div>
-
     <!-- ── Error de carga ────────────────────────────────────────────────── -->
     @if (errorCarga()) {
       <div class="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
@@ -17,143 +11,160 @@
       </div>
     }
 
-    <!-- ── Sin sesión ────────────────────────────────────────────────────── -->
-    @else if (!cargando() && contratos().length === 0 && !errorCarga()) {
-      <!-- Búsqueda activa sin resultados -->
-      @if (busqueda().trim()) {
-        <div class="py-20 text-center">
-          <p class="text-sm text-gray-500">Ningún contrato coincide con la búsqueda.</p>
-        </div>
-      } @else {
-        <!-- Sin contratos -->
-        <div class="py-20 text-center">
-          <svg class="mx-auto mb-3 h-10 w-10 text-gray-300" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-          </svg>
-          <p class="text-sm font-medium text-gray-600">Sin contratos activos</p>
-          <p class="mt-1 text-xs text-gray-400">No se encontraron contratos asociados a su número de documento.</p>
-        </div>
-      }
-    }
-
-    <!-- ── Tabla + buscador ──────────────────────────────────────────────── -->
     @else {
-      <!-- Buscador — solo cuando hay datos reales -->
-      @if (!cargando()) {
+
+      <!-- Search bar — solo visible cuando hay contratos y no está cargando -->
+      @if (!cargando() && contratos().length > 0) {
         <div class="mb-4">
-          <input
-            type="search"
-            [class]="inputCls"
+          <app-search-input
             placeholder="Buscar por número de contrato o dependencia"
+            ariaLabel="Buscar contratos"
             [value]="busqueda()"
-            (input)="busqueda.set($any($event.target).value)"
-            aria-label="Buscar contratos"
+            (valueChange)="busqueda.set($event)"
           />
         </div>
       }
 
-      <!-- Tabla -->
-      <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <table class="min-w-full divide-y divide-gray-200" aria-label="Contratos activos">
-          <thead class="bg-gray-50">
-            <tr>
-              <th scope="col" class="py-3 pl-5 pr-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
-                N° Contrato
-              </th>
-              <th scope="col" class="hidden px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500 sm:table-cell">
-                Vigencia
-              </th>
-              <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
-                Dependencia
-              </th>
-              <th scope="col" class="hidden px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500 lg:table-cell">
-                CDP
-              </th>
-              <th scope="col" class="hidden px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500 lg:table-cell">
-                RP
-              </th>
-              <th scope="col" class="py-3 pl-3 pr-5 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">
-                Acción
-              </th>
-            </tr>
-          </thead>
+      <!-- Empty state: sin contratos -->
+      @if (!cargando() && contratos().length === 0) {
+        <app-empty-state
+          title="Sin contratos activos"
+          description="No se encontraron contratos asociados a su número de documento."
+          paddingClass="py-20"
+        >
+          <svg class="h-8 w-8 text-gray-400" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="1.5"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+        </app-empty-state>
+      }
 
-          <tbody class="divide-y divide-gray-100 bg-white">
+      <!-- Tabla genérica (maneja su propio skeleton cuando loading=true) -->
+      @else {
+        <app-data-table
+          [columns]="tableColumns()"
+          [rows]="contratosFiltrados()"
+          [loading]="cargando()"
+          [skeletonRows]="7"
+          ariaLabel="Contratos activos del contratista"
+          [sortColumn]="sortColumn()"
+          [sortDirection]="sortDirection()"
+          [footerText]="footerText()"
+          [mobileFooterText]="mobileFooterText()"
+          [rowClassFn]="contratoRowClass"
+          [filterValues]="colFilterValues()"
+          (sortChange)="sortBy($event)"
+          (filterChange)="onColFilterChange($event)"
+        >
+          <!-- ── Celdas desktop ── -->
+          <ng-template appTableRow let-contrato>
 
-            <!-- Skeleton mientras carga -->
-            @if (cargando()) {
-              @for (_ of [1,2,3,4,5]; track $index) {
-                <tr>
-                  <td class="py-4 pl-5 pr-3">
-                    <div class="h-4 w-24 animate-pulse rounded bg-gray-100"></div>
-                  </td>
-                  <td class="hidden px-3 py-4 sm:table-cell">
-                    <div class="mx-auto h-4 w-12 animate-pulse rounded bg-gray-100"></div>
-                  </td>
-                  <td class="px-3 py-4">
-                    <div class="h-4 w-48 animate-pulse rounded bg-gray-100"></div>
-                  </td>
-                  <td class="hidden px-3 py-4 lg:table-cell">
-                    <div class="mx-auto h-4 w-14 animate-pulse rounded bg-gray-100"></div>
-                  </td>
-                  <td class="hidden px-3 py-4 lg:table-cell">
-                    <div class="mx-auto h-4 w-14 animate-pulse rounded bg-gray-100"></div>
-                  </td>
-                  <td class="py-4 pl-3 pr-5 text-center">
-                    <div class="mx-auto h-7 w-32 animate-pulse rounded-md bg-gray-100"></div>
-                  </td>
-                </tr>
-              }
-            }
+            <!-- N° Contrato -->
+            <td class="whitespace-nowrap py-4 pl-5 pr-3 text-center">
+              <span class="tabular-nums text-sm font-bold text-gray-900">
+                {{ contrato.NumeroContratoSuscrito }}-{{ contrato.Vigencia }}
+              </span>
+            </td>
 
-            <!-- Filas de datos -->
-            @for (contrato of contratosFiltrados(); track contrato.NumeroContratoSuscrito + contrato.VigenciaCdp + contrato.NumeroCdp) {
-              <tr class="transition-colors duration-100 hover:bg-[#731514]/5">
-                <td class="whitespace-nowrap py-4 pl-5 pr-3 text-sm font-semibold text-gray-900">
-                  {{ contrato.NumeroContratoSuscrito }}-{{ contrato.Vigencia }}
-                </td>
-                <td class="hidden whitespace-nowrap px-3 py-4 text-center text-sm text-gray-600 sm:table-cell">
-                  {{ contrato.Vigencia }}
-                </td>
-                <td class="px-3 py-4 text-sm text-gray-700">
-                  {{ contrato.NombreDependencia || '—' }}
-                </td>
-                <td class="hidden whitespace-nowrap px-3 py-4 text-center text-sm text-gray-500 lg:table-cell">
-                  {{ contrato.NumeroCdp || '—' }}
-                </td>
-                <td class="hidden whitespace-nowrap px-3 py-4 text-center text-sm text-gray-500 lg:table-cell">
-                  {{ contrato.NumeroRp || '—' }}
-                </td>
-                <td class="py-4 pl-3 pr-5 text-center">
+            <!-- Vigencia -->
+            <td class="px-3 py-4 text-center">
+              <span class="tabular-nums text-sm text-gray-600">{{ contrato.Vigencia }}</span>
+            </td>
+
+            <!-- RP -->
+            <td class="hidden px-3 py-4 text-center lg:table-cell">
+              <span class="tabular-nums text-sm text-gray-600">{{ contrato.NumeroRp || '—' }}</span>
+            </td>
+
+            <!-- CDP -->
+            <td class="hidden px-3 py-4 text-center lg:table-cell">
+              <span class="tabular-nums text-sm text-gray-600">{{ contrato.NumeroCdp || '—' }}</span>
+            </td>
+
+            <!-- Dependencia -->
+            <td class="px-3 py-4 text-center">
+              <span class="text-sm text-gray-700">{{ contrato.NombreDependencia || '—' }}</span>
+            </td>
+
+            <!-- Acción -->
+            <td class="py-4 pl-3 pr-5 text-center">
+              <button
+                type="button"
+                [class]="primaryBtnCls"
+                (click)="solicitarCumplido(contrato)"
+                [attr.aria-label]="'Cargar soportes — Contrato ' + contrato.NumeroContratoSuscrito"
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
+                     stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 11V3"/>
+                  <path d="M5 6l3-3 3 3"/>
+                  <path d="M3 13h10"/>
+                </svg>
+                Cargar soportes
+              </button>
+            </td>
+
+          </ng-template>
+
+          <!-- ── Tarjetas mobile ── -->
+          <ng-template appTableCard let-contrato>
+            <li class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+              <div class="p-4">
+
+                <!-- Card header: número -->
+                <div class="flex items-start justify-between gap-3">
+                  <span class="tabular-nums text-sm font-bold text-gray-900">
+                    {{ contrato.NumeroContratoSuscrito }}-{{ contrato.Vigencia }}
+                  </span>
+                </div>
+
+                <!-- Vigencia / RP / CDP -->
+                <dl class="mt-3 grid grid-cols-3 gap-x-2 gap-y-2.5 border-t border-gray-100 pt-3">
+                  <div>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">Vigencia</dt>
+                    <dd class="tabular-nums mt-0.5 text-xs text-gray-700">{{ contrato.Vigencia }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">RP</dt>
+                    <dd class="tabular-nums mt-0.5 text-xs text-gray-700">{{ contrato.NumeroRp || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">CDP</dt>
+                    <dd class="tabular-nums mt-0.5 text-xs text-gray-700">{{ contrato.NumeroCdp || '—' }}</dd>
+                  </div>
+                </dl>
+
+                <!-- Dependencia -->
+                <p class="mt-2.5 text-xs text-gray-600">{{ contrato.NombreDependencia || '—' }}</p>
+
+                <!-- Acción -->
+                <div class="mt-4">
                   <button
                     type="button"
-                    [class]="primaryBtnCls"
+                    [class]="primaryBtnFullCls"
                     (click)="solicitarCumplido(contrato)"
+                    [attr.aria-label]="'Cargar soportes — Contrato ' + contrato.NumeroContratoSuscrito"
                   >
-                    Solicitar cumplido
-                    <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M3 8h10M9 4l4 4-4 4"/>
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none"
+                         stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M8 11V3"/>
+                      <path d="M5 6l3-3 3 3"/>
+                      <path d="M3 13h10"/>
                     </svg>
+                    Cargar soportes
                   </button>
-                </td>
-              </tr>
-            }
+                </div>
 
-          </tbody>
-        </table>
+              </div>
+            </li>
+          </ng-template>
 
-        <!-- Footer -->
-        @if (!cargando()) {
-          <div class="border-t border-gray-100 bg-gray-50 px-5 py-2.5 text-xs text-gray-400">
-            {{ contratosFiltrados().length }} {{ contratosFiltrados().length === 1 ? 'contrato activo' : 'contratos activos' }}
-            @if (busqueda().trim()) {
-              &mdash; filtrando {{ contratos().length }} totales
-            }
-          </div>
-        }
-      </div>
+        </app-data-table>
+      }
+
     }
 
   </main>

@@ -1,16 +1,8 @@
 <div class="min-h-screen bg-gray-50">
   <main [class]="mainCls">
 
-    <!-- ── Loading ─────────────────────────────────────────────────────────── -->
-    @if (cargando()) {
-      <div class="flex items-center justify-center py-20">
-        <div class="h-6 w-6 animate-spin rounded-full border-2 border-[#731514] border-t-transparent"></div>
-        <span class="ml-3 text-sm text-gray-500">Cargando solicitudes...</span>
-      </div>
-    }
-
-    <!-- ── Error ────────────────────────────────────────────────────────────── -->
-    @else if (errorCarga()) {
+    <!-- ── Error de carga ────────────────────────────────────────────────── -->
+    @if (errorCarga()) {
       <div class="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-5">
         <svg class="mt-0.5 shrink-0 text-red-500" width="16" height="16" viewBox="0 0 16 16"
              fill="none" stroke="currentColor" stroke-width="1.75"
@@ -26,54 +18,42 @@
       </div>
     }
 
-    <!-- ── Empty: sin solicitudes asignadas ────────────────────────────────── -->
-    @else if (cumplidos().length === 0) {
-      <app-empty-state
-        title="Sin solicitudes pendientes"
-        description="No hay cumplidos asignados a su supervisión en este momento."
-        paddingClass="py-20"
-      >
-        <svg class="h-8 w-8 text-gray-400" viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="1.5"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
-          <rect x="9" y="3" width="6" height="4" rx="1"/>
-          <line x1="9" y1="12" x2="15" y2="12"/>
-          <line x1="9" y1="16" x2="13" y2="16"/>
-        </svg>
-      </app-empty-state>
-    }
-
-    <!-- ── Contenido principal ──────────────────────────────────────────────── -->
     @else {
 
-      <!-- Búsqueda -->
-      <div class="mb-4">
-        <app-search-input
-          placeholder="Buscar por nombre, documento, contrato o dependencia"
-          ariaLabel="Buscar solicitudes de cumplido"
-          [value]="busqueda()"
-          (valueChange)="busqueda.set($event)"
-        />
-      </div>
+      <!-- Search — visible cuando hay datos -->
+      @if (!cargando() && cumplidos().length > 0) {
+        <div class="mb-4">
+          <app-search-input
+            placeholder="Buscar por nombre, documento, contrato o dependencia"
+            ariaLabel="Buscar cumplidos"
+            [value]="busqueda()"
+            (valueChange)="busqueda.set($event)"
+          />
+        </div>
+      }
 
-      <!-- Empty: sin resultados de búsqueda -->
-      @if (cumplidosFiltrados().length === 0) {
+      <!-- Empty state: sin datos -->
+      @if (!cargando() && cumplidos().length === 0) {
         <app-empty-state
-          title="Sin resultados"
-          description="Ningún cumplido coincide con la búsqueda."
+          title="Sin cumplidos pendientes"
+          description="No hay solicitudes asignadas a su supervisión en este momento."
+          paddingClass="py-20"
         >
           <svg class="h-8 w-8 text-gray-400" viewBox="0 0 24 24" fill="none"
                stroke="currentColor" stroke-width="1.5"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 15.803 7.5 7.5 0 0015.803 15.803z"/>
+            <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
+            <rect x="9" y="3" width="6" height="4" rx="1"/>
+            <line x1="9" y1="12" x2="15" y2="12"/>
+            <line x1="9" y1="16" x2="13" y2="16"/>
           </svg>
         </app-empty-state>
       }
 
+      <!-- Tabla -->
       @else {
 
-        <!-- Seleccionar todos los PRS visibles -->
+        <!-- ── Seleccionar todos ── -->
         @if (prsCount() > 0) {
           <div class="mb-3 flex items-center gap-2.5 rounded-lg border border-gray-200 bg-white px-4 py-2.5 shadow-sm">
             <input
@@ -96,210 +76,162 @@
           </div>
         }
 
-        <!-- ── Tabla — desktop ──────────────────────────────────────────────── -->
-        <div class="hidden overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm sm:block">
-          <table class="min-w-full divide-y divide-gray-200" aria-label="Solicitudes de cumplido">
-            <thead class="bg-gray-50">
-              <tr>
-                <!-- Checkbox -->
-                <th scope="col" class="w-10 py-3.5 pl-5 pr-0"></th>
+        <app-data-table
+          [columns]="tableColumns()"
+          [rows]="cumplidosFiltrados()"
+          [loading]="cargando()"
+          [skeletonRows]="8"
+          ariaLabel="Cumplidos asignados a supervisión"
+          [sortColumn]="sortColumn()"
+          [sortDirection]="sortDirection()"
+          [footerText]="footerText()"
+          [filterValues]="colFilterValues()"
+          (sortChange)="sortBy($event)"
+          (filterChange)="onColFilterChange($event)"
+        >
 
-                <!-- Dependencia -->
-                <th scope="col" class="hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell">
-                  <button type="button" [class]="thSortBtnCls" (click)="sortBy('dependencia')">
-                    Dependencia <span aria-hidden="true">{{ sortIcon('dependencia') }}</span>
-                  </button>
-                </th>
+          <!-- ── Celdas desktop ── -->
+          <ng-template appTableRow let-cumplido>
 
-                <!-- Rubro -->
-                <th scope="col" class="hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell">
-                  <button type="button" [class]="thSortBtnCls" (click)="sortBy('rubro')">
-                    Rubro <span aria-hidden="true">{{ sortIcon('rubro') }}</span>
-                  </button>
-                </th>
-
-                <!-- Documento -->
-                <th scope="col" class="px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Documento
-                </th>
-
-                <!-- Nombre -->
-                <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Nombre
-                </th>
-
-                <!-- N° Contrato -->
-                <th scope="col" class="px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  <button type="button" [class]="thSortBtnCls" (click)="sortBy('contrato')">
-                    N° Contrato <span aria-hidden="true">{{ sortIcon('contrato') }}</span>
-                  </button>
-                </th>
-
-                <!-- Vigencia -->
-                <th scope="col" class="hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 xl:table-cell">
-                  <button type="button" [class]="thSortBtnCls" (click)="sortBy('vigencia')">
-                    Vigencia <span aria-hidden="true">{{ sortIcon('vigencia') }}</span>
-                  </button>
-                </th>
-
-                <!-- Mes -->
-                <th scope="col" class="px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  <button type="button" [class]="thSortBtnCls" (click)="sortBy('mes')">
-                    Mes <span aria-hidden="true">{{ sortIcon('mes') }}</span>
-                  </button>
-                </th>
-
-                <!-- Estado -->
-                <th scope="col" class="px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  <button type="button" [class]="thSortBtnCls" (click)="sortBy('estado')">
-                    Estado <span aria-hidden="true">{{ sortIcon('estado') }}</span>
-                  </button>
-                </th>
-
-                <!-- Acciones -->
-                <th scope="col" class="py-3.5 pl-3 pr-5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Acciones
-                </th>
-              </tr>
-            </thead>
-
-            <tbody class="divide-y divide-gray-100 bg-white">
-              @for (c of cumplidosFiltrados(); track c.pagoMensualId) {
-                <tr class="transition-colors duration-100 hover:bg-gray-50">
-
-                  <!-- Checkbox -->
-                  <td class="w-10 py-4 pl-5 pr-0 text-center">
-                    @if (c.estado === 'PRS') {
-                      <input
-                        type="checkbox"
-                        [class]="checkboxCls"
-                        [checked]="isSelected(c.pagoMensualId)"
-                        (change)="toggleSelect(c.pagoMensualId)"
-                        [attr.aria-label]="'Seleccionar ' + c.nombreContratista"
-                      />
-                    }
-                  </td>
-
-                  <!-- Dependencia -->
-                  <td class="hidden px-3 py-4 text-center lg:table-cell">
-                    <span class="text-sm text-gray-700">{{ c.dependencia || '—' }}</span>
-                  </td>
-
-                  <!-- Rubro -->
-                  <td class="hidden px-3 py-4 text-center lg:table-cell">
-                    @if (c.rubro) {
-                      <span [class]="rubroBadgeClass(c.rubro)">{{ c.rubro }}</span>
-                    } @else {
-                      <span class="text-sm text-gray-400">—</span>
-                    }
-                  </td>
-
-                  <!-- Documento -->
-                  <td class="px-3 py-4 text-center">
-                    <span class="tabular-nums text-sm text-gray-600">{{ c.documento }}</span>
-                  </td>
-
-                  <!-- Nombre -->
-                  <td class="px-3 py-4 text-left">
-                    <span class="text-sm font-medium text-gray-900">{{ c.nombreContratista }}</span>
-                  </td>
-
-                  <!-- N° Contrato -->
-                  <td class="px-3 py-4 text-center">
-                    <span class="tabular-nums text-sm font-bold text-gray-900">{{ c.numeroContrato }}</span>
-                  </td>
-
-                  <!-- Vigencia -->
-                  <td class="hidden px-3 py-4 text-center xl:table-cell">
-                    <span class="tabular-nums text-sm text-gray-600">{{ c.vigencia }}</span>
-                  </td>
-
-                  <!-- Mes -->
-                  <td class="px-3 py-4 text-center">
-                    <span class="text-sm text-gray-600">{{ c.mesNombre }}</span>
-                  </td>
-
-                  <!-- Estado -->
-                  <td class="px-3 py-4 text-center">
-                    <app-estado-chip [estado]="c.estado" />
-                  </td>
-
-                  <!-- Acciones -->
-                  <td class="py-4 pl-3 pr-5 text-center">
-                    <button
-                      type="button"
-                      [class]="accionBtnClass(c.estado)"
-                      (click)="abrirPanel(c)"
-                      [attr.aria-label]="accionBtnLabel(c.estado) + ' — ' + c.nombreContratista"
-                    >
-                      <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
-                           stroke="currentColor" stroke-width="2"
-                           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="8" cy="8" r="3"/>
-                        <path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/>
-                      </svg>
-                      {{ accionBtnLabel(c.estado) }}
-                    </button>
-                  </td>
-
-                </tr>
+            <!-- Checkbox -->
+            <td class="w-10 py-4 pl-5 pr-0 text-center">
+              @if (cumplido.estado === 'PRS') {
+                <input
+                  type="checkbox"
+                  [class]="checkboxCls"
+                  [checked]="isSelected(cumplido.pagoMensualId)"
+                  (change)="toggleSelect(cumplido.pagoMensualId)"
+                  [attr.aria-label]="'Seleccionar ' + cumplido.nombreContratista"
+                />
               }
-            </tbody>
-          </table>
+            </td>
 
-          <!-- Footer -->
-          <div class="border-t border-gray-100 px-5 py-3 text-xs text-gray-400">
-            {{ footerText() }}
-          </div>
-        </div>
+            <!-- Dependencia -->
+            <td class="hidden px-3 py-4 text-center lg:table-cell">
+              <span class="text-sm text-gray-700">{{ cumplido.dependencia || '—' }}</span>
+            </td>
 
-        <!-- ── Tarjetas — mobile ─────────────────────────────────────────────── -->
-        <ul class="space-y-3 sm:hidden" aria-label="Solicitudes de cumplido">
-          @for (c of cumplidosFiltrados(); track c.pagoMensualId) {
+            <!-- Rubro -->
+            <td class="hidden px-3 py-4 text-center lg:table-cell">
+              @if (cumplido.rubro) {
+                <span [class]="rubroBadgeClass(cumplido.rubro)">{{ cumplido.rubro }}</span>
+              } @else {
+                <span class="text-sm text-gray-400">—</span>
+              }
+            </td>
+
+            <!-- Documento -->
+            <td class="px-3 py-4 text-center">
+              <span class="tabular-nums text-sm text-gray-600">{{ cumplido.documento }}</span>
+            </td>
+
+            <!-- Nombre -->
+            <td class="px-3 py-4 text-left">
+              <span class="text-sm font-medium text-gray-900">{{ cumplido.nombreContratista }}</span>
+            </td>
+
+            <!-- N° Contrato -->
+            <td class="px-3 py-4 text-center">
+              <span class="tabular-nums text-sm font-bold text-gray-900">
+                {{ cumplido.numeroContrato }}
+              </span>
+            </td>
+
+            <!-- Vigencia -->
+            <td class="hidden px-3 py-4 text-center xl:table-cell">
+              <span class="tabular-nums text-sm text-gray-600">{{ cumplido.vigencia }}</span>
+            </td>
+
+            <!-- Mes -->
+            <td class="px-3 py-4 text-center">
+              <span class="text-sm text-gray-600">{{ cumplido.mesNombre }}</span>
+            </td>
+
+            <!-- Estado -->
+            <td class="px-3 py-4 text-center">
+              <app-estado-chip [estado]="cumplido.estado" />
+            </td>
+
+            <!-- Acciones -->
+            <td class="py-4 pl-3 pr-5 text-center">
+              <button
+                type="button"
+                [class]="accionBtnClass(cumplido.estado)"
+                (click)="abrirPanel(cumplido)"
+                [attr.aria-label]="accionBtnLabel(cumplido.estado) + ' — ' + cumplido.nombreContratista"
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
+                     stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="8" cy="8" r="3"/>
+                  <path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/>
+                </svg>
+                {{ accionBtnLabel(cumplido.estado) }}
+              </button>
+            </td>
+
+          </ng-template>
+
+          <!-- ── Tarjetas mobile ── -->
+          <ng-template appTableCard let-cumplido>
             <li class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
               <div class="p-4">
 
-                <!-- Header: checkbox + nombre + estado -->
+                <!-- Card header: checkbox + nombre + estado -->
                 <div class="flex items-start gap-3">
                   <div class="mt-0.5 w-4 shrink-0">
-                    @if (c.estado === 'PRS') {
+                    @if (cumplido.estado === 'PRS') {
                       <input
                         type="checkbox"
                         [class]="checkboxCls"
-                        [checked]="isSelected(c.pagoMensualId)"
-                        (change)="toggleSelect(c.pagoMensualId)"
-                        [attr.aria-label]="'Seleccionar ' + c.nombreContratista"
+                        [checked]="isSelected(cumplido.pagoMensualId)"
+                        (change)="toggleSelect(cumplido.pagoMensualId)"
+                        [attr.aria-label]="'Seleccionar ' + cumplido.nombreContratista"
                       />
                     }
                   </div>
                   <div class="flex min-w-0 flex-1 items-start justify-between gap-3">
                     <div class="min-w-0">
-                      <p class="truncate text-sm font-bold text-gray-900">{{ c.nombreContratista }}</p>
-                      <p class="mt-0.5 text-xs text-gray-500">{{ c.documento }}</p>
+                      <p class="truncate text-sm font-bold text-gray-900">
+                        {{ cumplido.nombreContratista }}
+                      </p>
+                      <p class="mt-0.5 text-xs text-gray-500">{{ cumplido.documento }}</p>
                     </div>
-                    <app-estado-chip [estado]="c.estado" />
+                    <app-estado-chip [estado]="cumplido.estado" />
                   </div>
                 </div>
 
                 <!-- Detalles -->
                 <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-gray-100 pt-3">
                   <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">Contrato</dt>
-                    <dd class="mt-0.5 tabular-nums text-xs font-bold text-gray-900">{{ c.numeroContrato }}</dd>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                      Contrato
+                    </dt>
+                    <dd class="tabular-nums mt-0.5 text-xs font-bold text-gray-900">
+                      {{ cumplido.numeroContrato }}
+                    </dd>
                   </div>
                   <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">Periodo</dt>
-                    <dd class="mt-0.5 text-xs text-gray-700">{{ c.mesNombre }} {{ c.ano }}</dd>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                      Periodo
+                    </dt>
+                    <dd class="mt-0.5 text-xs text-gray-700">
+                      {{ cumplido.mesNombre }} {{ cumplido.ano }}
+                    </dd>
                   </div>
                   <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">Dependencia</dt>
-                    <dd class="mt-0.5 text-xs text-gray-700">{{ c.dependencia || '—' }}</dd>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                      Dependencia
+                    </dt>
+                    <dd class="mt-0.5 text-xs text-gray-700">{{ cumplido.dependencia || '—' }}</dd>
                   </div>
                   <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">Rubro</dt>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                      Rubro
+                    </dt>
                     <dd class="mt-0.5">
-                      @if (c.rubro) {
-                        <span [class]="rubroBadgeClass(c.rubro)">{{ c.rubro }}</span>
+                      @if (cumplido.rubro) {
+                        <span [class]="rubroBadgeClass(cumplido.rubro)">{{ cumplido.rubro }}</span>
                       } @else {
                         <span class="text-xs text-gray-400">—</span>
                       }
@@ -311,11 +243,11 @@
                 <div class="mt-3 flex justify-end">
                   <button
                     type="button"
-                    [class]="accionBtnClass(c.estado)"
-                    (click)="abrirPanel(c)"
+                    [class]="accionBtnClass(cumplido.estado)"
+                    (click)="abrirPanel(cumplido)"
                     style="min-width: auto"
                   >
-                    {{ accionBtnLabel(c.estado) }}
+                    {{ accionBtnLabel(cumplido.estado) }}
                     <svg width="13" height="13" viewBox="0 0 16 16" fill="none"
                          stroke="currentColor" stroke-width="2"
                          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -326,10 +258,11 @@
 
               </div>
             </li>
-          }
-        </ul>
+          </ng-template>
 
-        <!-- ── Aprobación masiva ─────────────────────────────────────────────── -->
+        </app-data-table>
+
+        <!-- ── Aprobación masiva ── -->
         <div class="mt-4 flex items-center justify-end gap-4">
           @if (selectedCount() > 0) {
             <span class="text-sm text-gray-500">
@@ -360,11 +293,12 @@
         </div>
 
       }
+
     }
 
   </main>
 
-  <!-- ── Panel lateral de soportes ─────────────────────────────────────────── -->
+  <!-- ── Side panel ──────────────────────────────────────────────────────── -->
   <app-soportes-panel
     [item]="panelData()"
     (cerrar)="cerrarPanel()"
@@ -372,7 +306,7 @@
     (rechazar)="handleRechazar($event)"
   />
 
-  <!-- ── Confirm dialog ─────────────────────────────────────────────────────── -->
+  <!-- ── Confirm dialog ─────────────────────────────────────────────────── -->
   <app-confirm-dialog />
 
 </div>

@@ -8,8 +8,9 @@ import {
   signal,
 } from '@angular/core';
 import { SlicePipe } from '@angular/common';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, firstValueFrom } from 'rxjs';
 
 import { EstadoChipComponent } from '../../shared/estado-chip.component';
 import {
@@ -138,6 +139,7 @@ export class DetalleSoporteComponent implements OnInit {
   private readonly confirmSvc = inject(ConfirmDialogService);
   private readonly crudSvc = inject(CumplidosCrudService);
   private readonly midSvc = inject(CumplidosMidService);
+  private readonly sanitizer = inject(DomSanitizer);
 
   // ── State ──────────────────────────────────────────────────────────────────
   readonly cargando = signal(true);
@@ -153,6 +155,9 @@ export class DetalleSoporteComponent implements OnInit {
   readonly archivosStaged = signal<StagedFile[]>([]);
   readonly enviando = signal(false);
   readonly itemSeleccionado = signal<string>('');
+  readonly visorDocAbierto = signal(false);
+  readonly visorDocUrl = signal<SafeResourceUrl>('');
+  readonly periodoCerrado = signal<string | null>(null);
 
   // ── Computed ───────────────────────────────────────────────────────────────
   readonly mesNombre = computed(() => {
@@ -179,12 +184,14 @@ export class DetalleSoporteComponent implements OnInit {
 
   // ── Route param ───────────────────────────────────────────────────────────
   readonly pagoMensualId: number;
+  private readonly dependencia: string;
 
   constructor(
     private readonly route: ActivatedRoute,
     private readonly router: Router,
   ) {
     this.pagoMensualId = Number(this.route.snapshot.paramMap.get('pagoMensualId'));
+    this.dependencia = this.route.snapshot.queryParamMap.get('dependencia') ?? '';
   }
 
   ngOnInit(): void {
@@ -333,7 +340,35 @@ export class DetalleSoporteComponent implements OnInit {
   // ── Navigation ────────────────────────────────────────────────────────────
 
   volver(): void {
-    this.router.navigate(['/gestion-contratista/contratos']);
+    const p = this.pago();
+    if (!p?.NumeroContrato || !p?.VigenciaContrato) {
+      this.router.navigate(['/gestion-contratista/contratos']);
+      return;
+    }
+    this.router.navigate(
+      ['/gestion-contratista/contratos', p.NumeroContrato, 'solicitudes'],
+      {
+        queryParams: {
+          vigencia: String(p.VigenciaContrato),
+          cdp: p.NumeroCDP,
+          vigenciaCdp: String(p.VigenciaCDP),
+          ...(this.dependencia ? { dependencia: this.dependencia } : {}),
+        },
+      },
+    );
+  }
+
+  verDocumento(doc: DocumentoSoporte): void {
+    const url = this.sanitizer.bypassSecurityTrustResourceUrl(
+      'data:application/pdf;base64,' + doc.Archivo.file,
+    );
+    this.visorDocUrl.set(url);
+    this.visorDocAbierto.set(true);
+  }
+
+  cerrarVisorDoc(): void {
+    this.visorDocAbierto.set(false);
+    this.visorDocUrl.set('');
   }
 
   verInforme(): void {
@@ -342,6 +377,57 @@ export class DetalleSoporteComponent implements OnInit {
 
   async enviarARevision(): Promise<void> {
     if (!this.puedeEnviar()) return;
+    const pago = this.pago();
+    if (!pago) return;
+
+    this.enviando.set(true);
+    this.periodoCerrado.set(null);
+
+    // Lazy validation: getInfoOrdenador → getDependenciasSupervisor → validarPeriodoCarga
+    let cargaHabilitada = true;
+    let periodoMsgExtra = '';
+    try {
+      const infoRes = await firstValueFrom(
+        this.midSvc.getInfoOrdenador(pago.NumeroContrato, String(pago.VigenciaContrato)),
+      );
+      const info = extractData<{ DocumentoSupervisor: string }>(infoRes);
+      if (info?.DocumentoSupervisor) {
+        const depsRes = await firstValueFrom(
+          this.midSvc.getDependenciasSupervisor(info.DocumentoSupervisor),
+        );
+        const deps = extractData<{ Codigo: string }[]>(depsRes);
+        if (deps && deps.length > 0) {
+          const validRes = await firstValueFrom(
+            this.midSvc.validarPeriodoCarga(deps[0].Codigo, String(pago.Ano), String(pago.Mes)),
+          );
+          const v = extractData<{
+            CargaHabilitada: boolean;
+            Periodo: { Inicio: string; Fin: string };
+          }>(validRes);
+          if (v && !v.CargaHabilitada) {
+            cargaHabilitada = false;
+            if (v.Periodo?.Inicio && v.Periodo?.Fin) {
+              periodoMsgExtra = ` El período habilitado es del ${this.fmtDate(v.Periodo.Inicio)} al ${this.fmtDate(v.Periodo.Fin)}.`;
+            }
+          }
+        }
+      }
+    } catch {
+      console.warn(
+        '[detalle-soporte] No se pudo validar el período de carga; se permite el envío.',
+      );
+    }
+
+    if (!cargaHabilitada) {
+      this.periodoCerrado.set(
+        `La carga de cumplidos no está habilitada para este período.${periodoMsgExtra}`,
+      );
+      this.enviando.set(false);
+      return;
+    }
+
+    this.enviando.set(false);
+
     const result = await this.confirmSvc.confirm({
       title: 'Enviar a revisión',
       message:
@@ -355,7 +441,14 @@ export class DetalleSoporteComponent implements OnInit {
     // CargoEjecutor y DocumentoEjecutor deben truncarse a 69 chars (truncateExecutorField).
     setTimeout(() => {
       this.enviando.set(false);
-      this.router.navigate(['/gestion-contratista/contratos']);
+      this.volver();
     }, 1200);
+  }
+
+  private fmtDate(iso: string): string {
+    const datePart = iso.split('T')[0];
+    if (!datePart) return iso;
+    const [y, m, d] = datePart.split('-');
+    return `${d}/${m}/${y}`;
   }
 }

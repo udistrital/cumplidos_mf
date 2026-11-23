@@ -8,6 +8,14 @@ import {
 import { Router } from '@angular/router';
 
 import { MAIN_WIDE } from '../../shared/layout';
+import { SearchInputComponent } from '../../shared/search-input.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
+import {
+  DataTableComponent,
+  TableCardDirective,
+  TableColumn,
+  TableRowDirective,
+} from '../../shared/data-table.component';
 import { CumplidosMidService } from '../../services/cumplidos-mid.service';
 import { extractData } from '../../utils/api.util';
 import { getDocumento } from '../../utils/auth.util';
@@ -27,10 +35,18 @@ interface ContratoDisponibilidadRp {
   FechaFin: string;
 }
 
+type SortCol = 'numero' | 'vigencia' | 'dependencia';
+
 @Component({
   selector: 'app-contratos',
   standalone: true,
-  imports: [],
+  imports: [
+    SearchInputComponent,
+    EmptyStateComponent,
+    DataTableComponent,
+    TableRowDirective,
+    TableCardDirective,
+  ],
   templateUrl: './contratos.component.html',
 })
 export class ContratosComponent implements OnInit {
@@ -40,8 +56,9 @@ export class ContratosComponent implements OnInit {
   // ── Literal class strings — TW scanner must see these at build time ────────
   readonly primaryBtnCls =
     'inline-flex items-center justify-center gap-1.5 rounded-md border border-[#731514] bg-white px-3 py-1.5 text-xs font-semibold text-[#731514] transition-colors duration-150 hover:bg-[#731514]/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#731514]';
-  readonly inputCls =
-    'block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 shadow-sm focus:border-[#731514] focus:outline-none focus:ring-1 focus:ring-[#731514]';
+  readonly primaryBtnFullCls =
+    'w-full inline-flex justify-center items-center gap-1.5 rounded-md border border-[#731514] bg-white px-4 py-2.5 text-sm font-semibold text-[#731514] transition-colors duration-150 hover:bg-[#731514]/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#731514]';
+  readonly rowNormalCls = 'transition-colors duration-100 hover:bg-[#731514]/5';
 
   // ── Services ───────────────────────────────────────────────────────────────
   private readonly midSvc = inject(CumplidosMidService);
@@ -51,16 +68,115 @@ export class ContratosComponent implements OnInit {
   readonly errorCarga = signal(false);
   readonly contratos = signal<ContratoDisponibilidadRp[]>([]);
   readonly busqueda = signal('');
+  readonly sortColumn = signal<SortCol | null>(null);
+  readonly sortDirection = signal<'asc' | 'desc'>('asc');
+  readonly colFilterValues = signal<Record<string, string[]>>({});
+
+  // ── Column definitions — computed so filter options reference loaded data ──
+  readonly tableColumns = computed((): TableColumn[] => {
+    return [
+      {
+        key: 'numero',
+        header: 'N° Contrato',
+        sortable: true,
+        thClass: 'w-36 py-3 pl-5 pr-3 text-center',
+        skHdr: 'h-2.5 w-28 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-24 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'vigencia',
+        header: 'Vigencia',
+        sortable: true,
+        filterable: true,
+        filterKey: 'Vigencia',
+        filterSort: 'numeric-desc',
+        thClass: 'w-20 px-3 py-3 text-center',
+        skHdr: 'h-2.5 w-14 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-12 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'rp',
+        header: 'RP',
+        sortable: false,
+        thClass:
+          'hidden w-24 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500 lg:table-cell',
+        skHdr: 'hidden h-2.5 w-14 animate-pulse rounded bg-gray-200 lg:block',
+        skCell: 'hidden h-4 w-14 animate-pulse rounded bg-gray-100 lg:block',
+      },
+      {
+        key: 'cdp',
+        header: 'CDP',
+        sortable: false,
+        thClass:
+          'hidden w-24 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500 lg:table-cell',
+        skHdr: 'hidden h-2.5 w-14 animate-pulse rounded bg-gray-200 lg:block',
+        skCell: 'hidden h-4 w-14 animate-pulse rounded bg-gray-100 lg:block',
+      },
+      {
+        key: 'dependencia',
+        header: 'Dependencia',
+        sortable: true,
+        thClass: 'w-56 px-3 py-3 text-center',
+        skHdr: 'h-2.5 flex-1 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 flex-1 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'accion',
+        header: 'Acción',
+        sortable: false,
+        thClass:
+          'w-44 py-3 px-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500',
+        skHdr: 'h-2.5 w-28 animate-pulse rounded bg-gray-200',
+        skCell: 'h-8 w-36 animate-pulse rounded-md bg-gray-100',
+      },
+    ];
+  });
 
   readonly contratosFiltrados = computed(() => {
     const q = this.busqueda().toLowerCase().trim();
-    if (!q) return this.contratos();
-    return this.contratos().filter(
-      (c) =>
-        c.NumeroContratoSuscrito.toLowerCase().includes(q) ||
-        c.NombreDependencia.toLowerCase().includes(q),
-    );
+    let list = this.contratos();
+    if (q) {
+      list = list.filter(
+        (c) =>
+          c.NumeroContratoSuscrito.toLowerCase().includes(q) ||
+          c.NombreDependencia.toLowerCase().includes(q),
+      );
+    }
+    const filters = this.colFilterValues();
+    if (filters['vigencia']?.length) {
+      list = list.filter((c) => filters['vigencia'].includes(c.Vigencia));
+    }
+    const col = this.sortColumn();
+    const dir = this.sortDirection() === 'asc' ? 1 : -1;
+    if (col === 'numero') {
+      list = [...list].sort(
+        (a, b) => a.NumeroContratoSuscrito.localeCompare(b.NumeroContratoSuscrito) * dir,
+      );
+    } else if (col === 'vigencia') {
+      list = [...list].sort((a, b) => a.Vigencia.localeCompare(b.Vigencia) * dir);
+    } else if (col === 'dependencia') {
+      list = [...list].sort(
+        (a, b) => a.NombreDependencia.localeCompare(b.NombreDependencia) * dir,
+      );
+    }
+    return list;
   });
+
+  readonly footerText = computed(() => {
+    const n = this.contratosFiltrados().length;
+    let txt = `${n} ${n === 1 ? 'contrato activo' : 'contratos activos'}`;
+    if (this.busqueda().trim()) {
+      txt += ` \u2014 filtrando ${this.contratos().length} totales`;
+    }
+    return txt;
+  });
+
+  readonly mobileFooterText = computed(() => {
+    const n = this.contratosFiltrados().length;
+    return `${n} ${n === 1 ? 'contrato activo' : 'contratos activos'}`;
+  });
+
+  readonly contratoRowClass = (_row: ContratoDisponibilidadRp): string => this.rowNormalCls;
 
   constructor(private readonly router: Router) {}
 
@@ -83,10 +199,31 @@ export class ContratosComponent implements OnInit {
     });
   }
 
+  onColFilterChange(event: { column: string; values: string[] }): void {
+    this.colFilterValues.update((v) => ({ ...v, [event.column]: event.values }));
+  }
+
+  sortBy(col: string): void {
+    const sortCol = col as SortCol;
+    if (this.sortColumn() === sortCol) {
+      this.sortDirection.update((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      this.sortColumn.set(sortCol);
+      this.sortDirection.set('asc');
+    }
+  }
+
   solicitarCumplido(contrato: ContratoDisponibilidadRp): void {
     this.router.navigate(
       ['/gestion-contratista/contratos', contrato.NumeroContratoSuscrito, 'solicitudes'],
-      { queryParams: { cdp: contrato.NumeroCdp, vigenciaCdp: contrato.VigenciaCdp } },
+      {
+        queryParams: {
+          vigencia: contrato.Vigencia,
+          dependencia: contrato.NombreDependencia,
+          cdp: contrato.NumeroCdp,
+          vigenciaCdp: contrato.VigenciaCdp,
+        },
+      },
     );
   }
 }

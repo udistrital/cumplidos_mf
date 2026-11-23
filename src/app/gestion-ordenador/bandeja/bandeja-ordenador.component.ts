@@ -11,9 +11,19 @@ import { EstadoChipComponent } from '../../shared/estado-chip.component';
 import { SearchInputComponent } from '../../shared/search-input.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import {
+  DataTableComponent,
+  TableCardDirective,
+  TableColumn,
+  TableRowDirective,
+} from '../../shared/data-table.component';
+import {
   SoportesPanelComponent,
   PanelCumplidoData,
 } from '../../shared/soportes-panel.component';
+import {
+  SingleSelectDropdownComponent,
+  SingleSelectOption,
+} from '../../shared/single-select-dropdown.component';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
 import { ConfirmDialogService } from '../../shared/confirm-dialog.service';
 import { CumplidosMidService } from '../../services/cumplidos-mid.service';
@@ -21,7 +31,7 @@ import { CumplidosCrudService } from '../../services/cumplidos-crud.service';
 import { getDocumento } from '../../utils/auth.util';
 import { extractData } from '../../utils/api.util';
 import { MAIN_WIDE } from '../../shared/layout';
-import { SORT_PRIORITY } from '../../shared/estado.constants';
+import { ESTADO_CONFIG, SORT_PRIORITY } from '../../shared/estado.constants';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -49,11 +59,6 @@ interface PagoContratistaCdpRpRaw {
   Rubro: string;
 }
 
-interface EstadoPagoMensualData {
-  Id: number;
-  CodigoAbreviacion: string;
-}
-
 interface InformacionOrdenador {
   NumeroDocumento: number;
   Nombre: string;
@@ -73,6 +78,7 @@ interface CumplidoBandejaItem {
   mesNombre: string;
   ano: number;
   estado: string;
+  estadoNombre: string;
   dependencia: string;
   rubro: string;
   cargoResponsable: string;
@@ -90,8 +96,12 @@ type SortCol = 'dependencia' | 'rubro' | 'contrato' | 'vigencia' | 'mes' | 'esta
     EstadoChipComponent,
     SearchInputComponent,
     EmptyStateComponent,
+    DataTableComponent,
+    TableRowDirective,
+    TableCardDirective,
     SoportesPanelComponent,
     ConfirmDialogComponent,
+    SingleSelectDropdownComponent,
   ],
   templateUrl: './bandeja-ordenador.component.html',
 })
@@ -110,16 +120,37 @@ export class BandejaOrdenadorComponent implements OnInit {
   readonly errorCarga = signal(false);
   readonly cumplidos = signal<CumplidoBandejaItem[]>([]);
   readonly busqueda = signal('');
+  readonly filtroDependencia = signal('');
   readonly sortColumn = signal<SortCol | null>(null);
   readonly sortDirection = signal<'asc' | 'desc'>('asc');
   readonly selectedItem = signal<CumplidoBandejaItem | null>(null);
   readonly selectedIds = signal<Set<number>>(new Set());
   readonly aprobandoMasivo = signal(false);
+  readonly colFilterValues = signal<Record<string, string[]>>({});
 
   // ── Computed ────────────────────────────────────────────────────────────────
+
+  // Dependencias únicas ordenadas, derivadas de los datos cargados
+  readonly dependenciasDisponibles = computed(() => {
+    const deps = this.cumplidos()
+      .map((c) => c.dependencia)
+      .filter((d) => !!d);
+    return [...new Set(deps)].sort((a, b) => a.localeCompare(b));
+  });
+
+  readonly dependenciasOpciones = computed((): SingleSelectOption[] => [
+    { value: '', label: 'Todas las dependencias' },
+    ...this.dependenciasDisponibles().map((d) => ({ value: d, label: d })),
+  ]);
+
   readonly cumplidosFiltrados = computed(() => {
     const q = this.busqueda().toLowerCase().trim();
+    const dep = this.filtroDependencia();
     let list = this.cumplidos();
+
+    if (dep) {
+      list = list.filter((c) => c.dependencia === dep);
+    }
 
     if (q) {
       list = list.filter(
@@ -129,6 +160,23 @@ export class BandejaOrdenadorComponent implements OnInit {
           c.numeroContrato.toLowerCase().includes(q) ||
           c.dependencia.toLowerCase().includes(q),
       );
+    }
+
+    const filters = this.colFilterValues();
+    if (filters['rubro']?.length) {
+      list = list.filter((c) => filters['rubro'].includes(c.rubro));
+    }
+    if (filters['vigencia']?.length) {
+      list = list.filter((c) => filters['vigencia'].includes(String(c.vigencia)));
+    }
+    if (filters['mes']?.length) {
+      list = list.filter((c) => filters['mes'].includes(String(c.mes)));
+    }
+    if (filters['ano']?.length) {
+      list = list.filter((c) => filters['ano'].includes(String(c.ano)));
+    }
+    if (filters['estado']?.length) {
+      list = list.filter((c) => filters['estado'].includes(c.estado));
     }
 
     const col = this.sortColumn();
@@ -155,7 +203,7 @@ export class BandejaOrdenadorComponent implements OnInit {
 
   readonly footerText = computed(() => {
     const n = this.cumplidosFiltrados().length;
-    const sfx = this.busqueda() ? ' encontrado(s)' : '';
+    const sfx = this.busqueda() || this.filtroDependencia() ? ' encontrado(s)' : '';
     return `${n} cumplido${n !== 1 ? 's' : ''}${sfx}`;
   });
 
@@ -187,21 +235,131 @@ export class BandejaOrdenadorComponent implements OnInit {
     };
   });
 
+  // ── Column definitions ────────────────────────────────────────────────────
+  readonly tableColumns = computed((): TableColumn[] => [
+    {
+      key: 'select',
+      header: '',
+      sortable: false,
+      thClass: 'w-10 py-3.5 pl-5 pr-0',
+      skHdr: 'h-2.5 w-4 animate-pulse rounded bg-gray-200 ml-1',
+      skCell: 'h-4 w-4 animate-pulse rounded bg-gray-100 mx-auto',
+    },
+    {
+      key: 'dependencia',
+      header: 'Dependencia',
+      sortable: true,
+      thClass:
+        'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
+      skHdr: 'hidden h-2.5 flex-1 animate-pulse rounded bg-gray-200 lg:block',
+      skCell: 'hidden h-4 w-40 animate-pulse rounded bg-gray-100 lg:block',
+    },
+    {
+      key: 'rubro',
+      header: 'Rubro',
+      sortable: true,
+      filterable: true,
+      thClass:
+        'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
+      skHdr: 'hidden h-2.5 w-24 animate-pulse rounded bg-gray-200 lg:block',
+      skCell: 'hidden h-5 w-28 animate-pulse rounded-full bg-gray-100 lg:block',
+    },
+    {
+      key: 'documento',
+      header: 'Documento',
+      sortable: false,
+      thClass:
+        'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+      skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
+      skCell: 'h-4 w-24 animate-pulse rounded bg-gray-100',
+    },
+    {
+      key: 'nombre',
+      header: 'Nombre',
+      sortable: false,
+      thClass:
+        'px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-gray-500',
+      skHdr: 'h-2.5 flex-1 animate-pulse rounded bg-gray-200',
+      skCell: 'h-4 w-36 animate-pulse rounded bg-gray-100',
+    },
+    {
+      key: 'contrato',
+      header: 'N\u00b0 Contrato',
+      sortable: true,
+      thClass:
+        'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+      skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
+      skCell: 'h-4 w-20 animate-pulse rounded bg-gray-100',
+    },
+    {
+      key: 'vigencia',
+      header: 'Vigencia',
+      sortable: true,
+      filterable: true,
+      filterSort: 'numeric-desc',
+      thClass:
+        'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
+      skHdr: 'hidden h-2.5 w-14 animate-pulse rounded bg-gray-200 lg:block',
+      skCell: 'hidden h-4 w-14 animate-pulse rounded bg-gray-100 lg:block',
+    },
+    {
+      key: 'mes',
+      header: 'Mes',
+      sortable: true,
+      filterable: true,
+      filterLabelKey: 'mesNombre',
+      filterSort: 'numeric',
+      thClass:
+        'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+      skHdr: 'h-2.5 w-10 animate-pulse rounded bg-gray-200',
+      skCell: 'h-4 w-12 animate-pulse rounded bg-gray-100',
+    },
+    {
+      key: 'ano',
+      header: 'A\u00f1o',
+      sortable: true,
+      filterable: true,
+      filterSort: 'numeric-desc',
+      thClass:
+        'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+      skHdr: 'h-2.5 w-10 animate-pulse rounded bg-gray-200',
+      skCell: 'h-4 w-12 animate-pulse rounded bg-gray-100',
+    },
+    {
+      key: 'estado',
+      header: 'Estado',
+      sortable: true,
+      filterable: true,
+      filterLabelKey: 'estadoNombre',
+      filterSort: 'flow',
+      thClass:
+        'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+      skHdr: 'h-2.5 w-16 animate-pulse rounded bg-gray-200',
+      skCell: 'h-5 w-24 animate-pulse rounded-full bg-gray-100',
+    },
+    {
+      key: 'accion',
+      header: 'Acciones',
+      sortable: false,
+      thClass:
+        'py-3.5 pl-3 pr-5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+      skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
+      skCell: 'h-8 w-28 animate-pulse rounded-md bg-gray-100',
+    },
+  ]);
+
   // ── Literal class strings — TW scanner must see these ──────────────────────
   readonly checkboxCls =
     'h-4 w-4 cursor-pointer rounded border-gray-300 accent-[#731514]';
 
   readonly primaryBtnCls =
-    'inline-flex items-center justify-center gap-1.5 min-w-[7rem] rounded-md border border-[#731514] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#731514] transition-colors duration-150 hover:bg-[#731514]/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#731514]';
+    'inline-flex items-center justify-center gap-1.5 min-w-[8rem] rounded-md border border-[#731514] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#731514] transition-colors duration-150 hover:bg-[#731514]/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#731514]';
 
   readonly ghostBtnCls =
-    'inline-flex items-center justify-center gap-1.5 min-w-[7rem] rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 transition-colors duration-150 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#731514]';
+    'inline-flex items-center justify-center gap-1.5 min-w-[8rem] rounded-md border border-gray-900 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-900 transition-colors duration-150 hover:bg-gray-900/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#731514]';
 
   readonly aprobarSelBtnCls =
     'inline-flex items-center justify-center gap-1.5 rounded-md bg-[#731514] px-3 py-1.5 text-sm font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-[#5e1212] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#731514]';
-
-  readonly thSortBtnCls =
-    'inline-flex items-center gap-1 hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#731514] rounded';
 
   readonly rubroInversionCls =
     'inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700';
@@ -252,6 +410,7 @@ export class BandejaOrdenadorComponent implements OnInit {
       mesNombre: MESES[mes - 1] ?? String(mes),
       ano: Number(pago.Ano) || 0,
       estado: pago.EstadoPagoMensualId?.CodigoAbreviacion ?? '',
+      estadoNombre: ESTADO_CONFIG[pago.EstadoPagoMensualId?.CodigoAbreviacion]?.label ?? pago.EstadoPagoMensualId?.CodigoAbreviacion ?? '',
       dependencia: r.NombreDependencia ?? '',
       rubro: r.Rubro ?? '',
       cargoResponsable: pago.CargoResponsable ?? '',
@@ -290,18 +449,18 @@ export class BandejaOrdenadorComponent implements OnInit {
   }
 
   // ── Sorting ─────────────────────────────────────────────────────────────────
-  sortBy(col: SortCol): void {
-    if (this.sortColumn() === col) {
+  sortBy(col: string): void {
+    const sortCol = col as SortCol;
+    if (this.sortColumn() === sortCol) {
       this.sortDirection.update((d) => (d === 'asc' ? 'desc' : 'asc'));
     } else {
-      this.sortColumn.set(col);
+      this.sortColumn.set(sortCol);
       this.sortDirection.set('asc');
     }
   }
 
-  sortIcon(col: SortCol): string {
-    if (this.sortColumn() !== col) return '↕';
-    return this.sortDirection() === 'asc' ? '↑' : '↓';
+  onColFilterChange(event: { column: string; values: string[] }): void {
+    this.colFilterValues.update((v) => ({ ...v, [event.column]: event.values }));
   }
 
   // ── Panel ───────────────────────────────────────────────────────────────────
@@ -381,7 +540,7 @@ export class BandejaOrdenadorComponent implements OnInit {
     let estadoRoId: number;
     try {
       const estadoRes = await firstValueFrom(this.crudSvc.getEstadoPagoMensualByCode('RO'));
-      const estados = extractData<EstadoPagoMensualData[]>(estadoRes);
+      const estados = extractData<{ Id: number }[]>(estadoRes);
       if (!estados?.[0]?.Id) throw new Error('Estado RO no encontrado');
       estadoRoId = estados[0].Id;
     } catch {
@@ -401,9 +560,7 @@ export class BandejaOrdenadorComponent implements OnInit {
         this.midSvc.getInfoOrdenador(item.numeroContrato, String(item.vigencia)),
       );
       const info = extractData<InformacionOrdenador>(infoRes);
-      if (info?.Cargo) {
-        cargoOrdenador = info.Cargo;
-      }
+      if (info?.Cargo) cargoOrdenador = info.Cargo;
     } catch {
       console.warn(
         '[BandejaOrdenador] getInfoOrdenador falló en rechazo; usando cargoResponsable como fallback',
@@ -424,7 +581,8 @@ export class BandejaOrdenadorComponent implements OnInit {
         DocumentoPersonaId: item.documentoPersonaId,
         VigenciaContrato: item.vigencia,
       },
-      CargoEjecutor: `ORDENADOR: ${cargoOrdenador}`.substring(0, 69),
+      // Sin prefijo "ORDENADOR: " — replica el comportamiento del sistema actual
+      CargoEjecutor: cargoOrdenador.substring(0, 69),
       DocumentoEjecutor: docEjecutor,
     };
 
@@ -449,7 +607,9 @@ export class BandejaOrdenadorComponent implements OnInit {
     }
   }
 
-  // ── Bulk approve ────────────────────────────────────────────────────────────
+  // ── Bulk approve — tr_aprobacion_masiva_pagos ────────────────────────────────
+  // El CRUD hardcodea el estado a AP (id=5) y solo actualiza estado+fecha_modificacion.
+  // CargoEjecutor se obtiene del primer item seleccionado (igual que el sistema actual).
   async handleAprobarSeleccionados(): Promise<void> {
     const ids = [...this.selectedIds()];
     if (ids.length === 0) return;
@@ -464,48 +624,73 @@ export class BandejaOrdenadorComponent implements OnInit {
 
     this.aprobandoMasivo.set(true);
 
-    const failed: string[] = [];
-    const succeededIds: number[] = [];
+    const items = ids
+      .map((id) => this.cumplidos().find((c) => c.pagoMensualId === id && c.estado === 'AS'))
+      .filter((item): item is CumplidoBandejaItem => !!item);
 
-    for (const id of ids) {
-      const item = this.cumplidos().find((c) => c.pagoMensualId === id && c.estado === 'AS');
-      if (!item) continue;
-      const result = await this.aprobarUno(item);
-      if (result.success) {
-        succeededIds.push(id);
-        this.cumplidos.update((list) =>
-          list.map((c) => (c.pagoMensualId !== id ? c : { ...c, estado: 'AP' })),
-        );
-      } else {
-        failed.push(item.nombreContratista);
-      }
+    if (items.length === 0) {
+      this.aprobandoMasivo.set(false);
+      return;
     }
 
-    this.selectedIds.update((set) => {
-      const next = new Set(set);
-      succeededIds.forEach((id) => next.delete(id));
-      return next;
-    });
+    // CargoEjecutor: informacion_ordenador del primer item (como el sistema actual)
+    const docEjecutor = getDocumento();
+    let cargoEjecutor = items[0].cargoResponsable;
+    try {
+      const infoRes = await firstValueFrom(
+        this.midSvc.getInfoOrdenador(items[0].numeroContrato, String(items[0].vigencia)),
+      );
+      const info = extractData<InformacionOrdenador>(infoRes);
+      if (info?.Cargo) cargoEjecutor = info.Cargo;
+    } catch {
+      console.warn(
+        '[BandejaOrdenador] getInfoOrdenador falló en aprobación masiva; usando cargoResponsable como fallback',
+      );
+    }
 
-    this.aprobandoMasivo.set(false);
+    const pagos = items.map((item) => ({
+      Id: item.pagoMensualId,
+      NumeroContrato: item.numeroContrato,
+      VigenciaContrato: item.vigencia,
+      Mes: item.mes,
+      Ano: item.ano,
+      DocumentoPersonaId: item.documentoPersonaId,
+      // EstadoPagoMensualId debe ser un objeto no nulo; el CRUD lo pisa con 5 (AP)
+      // en la línea `v.EstadoPagoMensualId.Id = 5`. Si llega nil → nil pointer dereference → 500.
+      EstadoPagoMensualId: { Id: 0 },
+    }));
 
-    if (failed.length > 0) {
+    const body = {
+      Pagos: pagos,
+      CargoEjecutor: cargoEjecutor.substring(0, 69),
+      DocumentoEjecutor: docEjecutor,
+    };
+
+    try {
+      await firstValueFrom(this.crudSvc.aprobarMasivoOrdenador(body));
+      const succeededIds = new Set(ids);
+      this.cumplidos.update((list) =>
+        list.map((c) => (succeededIds.has(c.pagoMensualId) ? { ...c, estado: 'AP' } : c)),
+      );
+      this.selectedIds.set(new Set());
+    } catch {
       await this.confirmSvc.confirm({
-        title: 'Resultado de la aprobación masiva',
-        message:
-          `${succeededIds.length} de ${ids.length} aprobados correctamente. ` +
-          `No se pudieron aprobar: ${failed.join(', ')}.`,
+        title: 'Error en aprobación masiva',
+        message: 'No se pudieron aprobar los cumplidos seleccionados. Intente nuevamente.',
         variant: 'info',
         cancelLabel: 'Cerrar',
       });
     }
+
+    this.aprobandoMasivo.set(false);
   }
 
   // ── Private helpers ─────────────────────────────────────────────────────────
 
-  // Ejecuta la aprobación de un item (sin diálogo de confirmación).
+  // Ejecuta la aprobación individual de un item (sin diálogo de confirmación).
   // DocumentoEjecutor = getDocumento() SIEMPRE — campo de auditoría.
   // DocumentoResponsableId = getDocumento() — el ordenador del gasto autenticado.
+  // CargoEjecutor: sin prefijo "ORDENADOR:" — replica el sistema actual.
   private async aprobarUno(
     item: CumplidoBandejaItem,
   ): Promise<{ success: boolean; error?: string }> {
@@ -515,7 +700,7 @@ export class BandejaOrdenadorComponent implements OnInit {
         firstValueFrom(this.midSvc.getInfoOrdenador(item.numeroContrato, String(item.vigencia))),
       ]);
 
-      const estados = extractData<EstadoPagoMensualData[]>(estadoRes);
+      const estados = extractData<{ Id: number }[]>(estadoRes);
       if (!estados?.[0]?.Id) {
         return { success: false, error: 'No se pudo obtener el estado AP' };
       }
@@ -539,7 +724,8 @@ export class BandejaOrdenadorComponent implements OnInit {
           DocumentoPersonaId: item.documentoPersonaId,
           VigenciaContrato: item.vigencia,
         },
-        CargoEjecutor: `ORDENADOR: ${info.Cargo}`.substring(0, 69),
+        // Sin prefijo "ORDENADOR:" — replica el comportamiento del sistema actual
+        CargoEjecutor: info.Cargo.substring(0, 69),
         DocumentoEjecutor: docEjecutor,
       };
 

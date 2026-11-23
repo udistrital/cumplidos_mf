@@ -1,14 +1,34 @@
 import { Routes } from '@angular/router';
-import { EmptyRouteComponent } from './empty-route.component';
 import { NoAutorizadoComponent } from './no-autorizado.component';
 import { roleGuard } from './guards/role.guard';
 
 export const routes: Routes = [
   {
+    path: '',
+    loadComponent: () =>
+      import('./home/home.component').then((m) => m.HomeComponent),
+  },
+  {
+    path: 'cumplidos-aprobados',
+    loadComponent: () =>
+      import('./cumplidos-aprobados/cumplidos-aprobados.component').then(
+        (m) => m.CumplidosAprobadosComponent,
+      ),
+  },
+  {
     path: 'gestion-contratista/contratos',
     loadComponent: () =>
       import('./gestion-contratista/contratos/contratos.component').then(
         (m) => m.ContratosComponent,
+      ),
+    canActivate: [roleGuard],
+    data: { roles: ['CONTRATISTA'] },
+  },
+  {
+    path: 'gestion-contratista/contratos/:numeroContrato/solicitudes',
+    loadComponent: () =>
+      import('./gestion-contratista/solicitudes/solicitudes.component').then(
+        (m) => m.SolicitudesComponent,
       ),
     canActivate: [roleGuard],
     data: { roles: ['CONTRATISTA'] },
@@ -40,6 +60,24 @@ export const routes: Routes = [
     canActivate: [roleGuard],
     data: { roles: ['ORDENADOR_DEL_GASTO'] },
   },
+  {
+    path: 'gestion-ordenador/reversion',
+    loadComponent: () =>
+      import('./gestion-ordenador/reversion/reversion-ordenador.component').then(
+        (m) => m.ReversionOrdenadorComponent,
+      ),
+    canActivate: [roleGuard],
+    data: { roles: ['ORDENADOR_DEL_GASTO'] },
+  },
+  {
+    path: 'parametrizacion-fechas',
+    loadComponent: () =>
+      import('./parametrizacion-fechas/parametrizacion-fechas.component').then(
+        (m) => m.ParametrizacionFechasComponent,
+      ),
+    canActivate: [roleGuard],
+    data: { roles: ['SUPERVISOR', 'ORDENADOR_DEL_GASTO'] },
+  },
   { path: 'no-autorizado', component: NoAutorizadoComponent },
-  { path: '**', component: EmptyRouteComponent },
+  { path: '**', redirectTo: '' },
 ];

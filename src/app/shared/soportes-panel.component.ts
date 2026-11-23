@@ -25,13 +25,15 @@ export interface SoporteDocRevisable {
 
 export interface PanelCumplidoData {
   pagoMensualId: number;
-  nombreContratista: string;
+  nombreContratista?: string;  // solo disponible en respuestas de bandeja
   documento: string;
   numeroContrato: string;
   vigencia: string;
   mes: string;    // "Julio"
   ano: number;
   estado: string; // CodigoAbreviacion
+  /** undefined = campo no aplica; null = cargando; string = valor o 'No disponible' */
+  dependencia?: string | null;
 }
 
 interface DocumentoSoporteRaw {

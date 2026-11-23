@@ -20,7 +20,9 @@
     <!-- Header -->
     <div class="flex shrink-0 items-start justify-between gap-3 border-b border-gray-200 px-5 py-4">
       <div class="min-w-0">
-        <h2 class="truncate text-base font-bold text-gray-900">{{ data.nombreContratista }}</h2>
+        @if (data.nombreContratista) {
+          <h2 class="truncate text-base font-bold text-gray-900">{{ data.nombreContratista }}</h2>
+        }
         <p class="mt-0.5 text-xs text-gray-500">
           C.C. {{ data.documento }}
           <span class="mx-1 text-gray-300">&middot;</span>
@@ -30,6 +32,18 @@
           <span class="text-sm text-gray-700">{{ data.mes }} {{ data.ano }}</span>
           <app-estado-chip [estado]="data.estado" />
         </div>
+        @if (data.dependencia !== undefined) {
+          <p class="mt-1 text-xs text-gray-500">
+            @if (data.dependencia === null) {
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-3 w-3 animate-spin rounded-full border border-gray-400 border-t-transparent"></span>
+                <span class="text-gray-400">Cargando dependencia...</span>
+              </span>
+            } @else {
+              <span class="font-medium text-gray-700">{{ data.dependencia }}</span>
+            }
+          </p>
+        }
       </div>
       <button
         type="button"

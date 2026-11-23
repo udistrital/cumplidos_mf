@@ -31,4 +31,49 @@ export class CumplidosCrudService {
   updatePagoMensualAuditoria(id: number, body: unknown) {
     return this.http.put<unknown>(`${this.base}/pago_mensual/${id}`, body);
   }
+
+  crearPagoMensual(body: unknown) {
+    return this.http.post<unknown>(`${this.base}/pago_mensual`, body);
+  }
+
+  getPagosMensualesPorContrato(
+    numeroContrato: string,
+    vigencia: string,
+    documentoPersonaId: string,
+  ) {
+    return this.http.get<unknown>(
+      `${this.base}/pago_mensual/?query=NumeroContrato:${numeroContrato},VigenciaContrato:${vigencia},DocumentoPersonaId:${documentoPersonaId}&limit=0`,
+    );
+  }
+
+  // POST /tr_aprobacion_masiva_pagos — body: ArregloPagoMensualAuditoria
+  // { Pagos: PagoMensual[], CargoEjecutor: string, DocumentoEjecutor: string }
+  // El CRUD hardcodea el estado a AP (id=5) y solo actualiza estado+fecha_modificacion.
+  aprobarMasivoOrdenador(body: unknown) {
+    return this.http.post<unknown>(`${this.base}/tr_aprobacion_masiva_pagos`, body);
+  }
+
+  getFechasCargaCumplidos(dependencia: string) {
+    return this.http.get<unknown>(
+      `${this.base}/fechas_carga_cumplidos/?query=Dependencia:${dependencia}&limit=0`,
+    );
+  }
+
+  createFechaCargaCumplidos(body: unknown) {
+    return this.http.post<unknown>(`${this.base}/fechas_carga_cumplidos`, body);
+  }
+
+  updateFechaCargaCumplidos(id: number, body: unknown) {
+    return this.http.put<unknown>(`${this.base}/fechas_carga_cumplidos/${id}`, body);
+  }
+
+  getPagosMensualesByQuery(
+    query: string,
+    sortby = 'Ano,Mes',
+    order = 'desc,desc',
+    limit = 50,
+  ) {
+    const params = new URLSearchParams({ query, sortby, order, limit: String(limit) });
+    return this.http.get<unknown>(`${this.base}/pago_mensual/?${params.toString()}`);
+  }
 }

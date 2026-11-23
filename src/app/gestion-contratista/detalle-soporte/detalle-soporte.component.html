@@ -80,9 +80,9 @@
         </div>
         <div>
           <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">Estado</dt>
-          <dd class="mt-1">
+          <dd class="mt-1 flex items-center">
             @if (estadoCodigo()) {
-              <app-estado-chip [estado]="estadoCodigo()" />
+              <app-estado-chip [estado]="estadoCodigo()" [compact]="true" />
             } @else {
               <span class="text-sm text-gray-400">—</span>
             }
@@ -325,12 +325,31 @@
               </svg>
               <span class="min-w-0 flex-1 truncate text-sm text-gray-700">{{ doc.Documento.Nombre }}</span>
               <span class="shrink-0 text-xs text-gray-400">{{ doc.Documento.FechaCreacion | slice:0:10 }}</span>
+              <button
+                type="button"
+                class="shrink-0 rounded text-xs font-medium text-[#731514] hover:text-[#5e1212] hover:underline underline-offset-2 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#731514] disabled:text-gray-300 disabled:cursor-not-allowed disabled:no-underline"
+                (click)="verDocumento(doc)"
+                [disabled]="!doc.Archivo?.file"
+                [attr.aria-label]="'Ver ' + doc.Documento.Nombre"
+              >
+                Ver
+              </button>
             </li>
           }
         </ul>
       </section>
     } @else if (!esEditable()) {
       <p class="text-sm text-gray-400 mb-5">Sin documentos registrados.</p>
+    }
+
+    <!-- ── Período de carga cerrado ── -->
+    @if (periodoCerrado()) {
+      <div class="flex items-start gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 mb-5" role="alert">
+        <svg class="mt-0.5 shrink-0 text-orange-500" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="8" cy="8" r="6"/><path d="M8 5v3M8 11v.01"/>
+        </svg>
+        <p class="text-sm text-orange-800">{{ periodoCerrado() }}</p>
+      </div>
     }
 
     <!-- ── Barra de acciones (solo modo editable) ── -->
@@ -384,6 +403,33 @@
   </main>
 
   <app-confirm-dialog />
+}
+
+<!-- ── Visor de documento (PDF en iframe) ── -->
+@if (visorDocAbierto()) {
+  <div
+    class="fixed inset-0 z-50 flex flex-col"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Vista previa del documento"
+  >
+    <div class="flex shrink-0 items-center justify-between gap-4 border-b border-gray-200 bg-white px-4 py-3 shadow-sm">
+      <span class="text-sm font-semibold text-gray-900">Vista previa</span>
+      <button
+        type="button"
+        [class]="ghostBtnCls"
+        (click)="cerrarVisorDoc()"
+        aria-label="Cerrar vista previa"
+      >
+        Cerrar
+      </button>
+    </div>
+    <iframe
+      class="min-h-0 w-full flex-1 border-0 bg-gray-100"
+      [src]="visorDocUrl()"
+      title="Vista previa del documento"
+    ></iframe>
+  </div>
 }
 
 </div>

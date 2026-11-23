@@ -104,7 +104,9 @@ Actualizar este archivo cada vez que se conecte o modifique una pantalla.
 ### Notas de implementación
 
 - El panel recibe `[actionableEstados]="['AS']"` — las acciones Aprobar/Rechazar solo aparecen en ese estado.
-- En aprobación (AS→AP): `DocumentoResponsableId = getDocumento()` (el ordenador autenticado); `CargoResponsable = info.Cargo`; `CargoEjecutor = "ORDENADOR: " + info.Cargo` truncado a 69 chars. `getInfoOrdenador` es obligatorio para aprobar.
-- En rechazo (AS→RO): `DocumentoResponsableId = item.documentoPersonaId` (devuelve al contratista); `CargoResponsable = "CONTRATISTA"`. `getInfoOrdenador` es no bloqueante; fallback a `item.cargoResponsable`.
+- Filtro de dependencia derivado de `NombreDependencia` de los datos cargados (no llama a `dependencias_sic`). Solo aparece si hay más de una dependencia en la lista.
+- En aprobación individual (AS→AP): `DocumentoResponsableId = getDocumento()` (el ordenador autenticado); `CargoResponsable = info.Cargo`; `CargoEjecutor = info.Cargo.substring(0,69)` — sin prefijo (replica el sistema actual). `getInfoOrdenador` es obligatorio para aprobar.
+- En rechazo (AS→RO): `DocumentoResponsableId = item.documentoPersonaId` (devuelve al contratista); `CargoResponsable = "CONTRATISTA"`; `CargoEjecutor = info.Cargo.substring(0,69)` — sin prefijo. `getInfoOrdenador` es no bloqueante; fallback a `item.cargoResponsable`.
 - `DocumentoEjecutor` = `getDocumento()` siempre.
-- Aprobación masiva: loop secuencial; mismas reglas de manejo de errores parciales que el supervisor.
+- **Aprobación masiva**: llama directamente al CRUD `POST /tr_aprobacion_masiva_pagos` con `{Pagos: [...], CargoEjecutor, DocumentoEjecutor}`. El CRUD hardcodea el estado a AP (id=5) y solo actualiza `estado_pago_mensual_id`+`fecha_modificacion`. `CargoEjecutor` se obtiene del primer item seleccionado (igual que el sistema actual). El endpoint del MID `/aprobar_pagos` no se usa — envía cuerpo incorrecto al CRUD.
+- Nota: el sistema actual (`aprobacion_ordenador.js`) usa `dependencias_sic` para el dropdown y cambia de endpoint (`solicitudes_dependencia`) al filtrar. Nuestro filtro es client-side, más simple y sin llamadas adicionales.
