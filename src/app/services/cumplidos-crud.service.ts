@@ -67,6 +67,20 @@ export class CumplidosCrudService {
     return this.http.put<unknown>(`${this.base}/fechas_carga_cumplidos/${id}`, body);
   }
 
+  crearSoportePagoMensual(body: unknown) {
+    return this.http.post<unknown>(`${this.base}/soporte_pago_mensual`, body);
+  }
+
+  eliminarSoportePagoMensual(id: number) {
+    return this.http.delete<unknown>(`${this.base}/soporte_pago_mensual/${id}`);
+  }
+
+  getSoporteByDocumento(docId: number) {
+    return this.http.get<unknown>(
+      `${this.base}/soporte_pago_mensual?query=Documento:${docId}&limit=1`,
+    );
+  }
+
   getPagosMensualesByQuery(
     query: string,
     sortby = 'Ano,Mes',

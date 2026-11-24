@@ -59,6 +59,9 @@
       </button>
     </div>
 
+    <!-- Título de la pantalla -->
+    <h1 class="mb-4 text-lg font-semibold text-gray-900">Carga y revisión de documentos</h1>
+
     <!-- ── Resumen del contrato ── -->
     <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm mb-5">
       <dl class="grid grid-cols-2 md:grid-cols-4 gap-y-4 gap-x-6">
@@ -87,6 +90,18 @@
       </dl>
     </div>
 
+    <!-- ── Banner — CD ── -->
+    @if (estadoCodigo() === 'CD') {
+      <div [class]="infoPanelCls" role="note">
+        <svg class="shrink-0 mt-0.5" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#9CA3AF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="10" cy="10" r="8"/>
+          <circle cx="10" cy="7" r="0.5" fill="#9CA3AF"/>
+          <line x1="10" y1="10" x2="10" y2="14"/>
+        </svg>
+        <p class="text-sm text-gray-600">Solo puede enviar cumplidos en las fechas habilitadas por su supervisor. Antes de enviar, revise que estén todos los documentos requeridos y que correspondan al periodo que está reportando.</p>
+      </div>
+    }
+
     <!-- ── Panel de rechazo — RS ── -->
     @if (estadoCodigo() === 'RS') {
       <div [class]="rsPanelCls" role="alert">
@@ -100,7 +115,7 @@
           </div>
           <div class="min-w-0">
             <p class="text-sm font-semibold text-[#5e0a0b] mb-1">Rechazado por supervisor</p>
-            <p class="mt-2 text-xs font-medium text-[#7a0c0e]">Sube los documentos corregidos y reenvía a revisión.</p>
+            <p class="mt-2 text-xs font-medium text-[#7a0c0e]">El supervisor devolvió su cumplido. Revise las observaciones de cada documento, corrija lo señalado y vuelva a enviarlo.</p>
           </div>
         </div>
       </div>
@@ -119,7 +134,7 @@
           </div>
           <div class="min-w-0">
             <p class="text-sm font-semibold text-gray-700 mb-1">Rechazado por el ordenador del gasto</p>
-            <p class="mt-2 text-xs text-gray-500">Estado terminal — contacte a su supervisor para conocer los pasos a seguir.</p>
+            <p class="mt-2 text-xs text-gray-500">El ordenador del gasto devolvió su cumplido. Revise las observaciones y vuelva a enviarlo.</p>
           </div>
         </div>
       </div>
@@ -133,7 +148,7 @@
           <circle cx="10" cy="7" r="0.5" fill="#9CA3AF"/>
           <line x1="10" y1="10" x2="10" y2="14"/>
         </svg>
-        <p class="text-sm text-gray-600">En revisión por el supervisor. Te notificaremos cuando haya una resolución.</p>
+        <p class="text-sm text-gray-600">Su cumplido está en revisión. Mientras tanto no puede modificar los documentos.</p>
       </div>
     }
 
@@ -144,7 +159,7 @@
           <circle cx="10" cy="10" r="8"/>
           <polyline points="6.5,10 9,12.5 13.5,7.5"/>
         </svg>
-        <p class="text-sm text-gray-600">Aprobado por supervisor. Pendiente de aprobación del ordenador del gasto.</p>
+        <p class="text-sm text-gray-600">El supervisor aprobó su cumplido. Está pendiente de aprobación por el ordenador del gasto.</p>
       </div>
     }
 
@@ -253,41 +268,114 @@
 
             @if (archivosStaged().length > 0) {
               <ul class="mt-3 space-y-2" aria-label="Archivos seleccionados para envío">
-                @for (f of archivosStaged(); track f.nombre) {
+                @for (f of archivosStaged(); track f.id) {
                   <li
-                    class="flex items-center gap-3 rounded-lg border bg-white px-3 py-2.5 transition-colors duration-100"
+                    class="rounded-lg border bg-white px-3 py-2.5 transition-colors duration-100"
                     [class.border-red-200]="!!f.error"
                     [class.bg-red-50]="!!f.error"
-                    [class.border-gray-200]="!f.error"
+                    [class.border-green-200]="!f.error && !!f.soporteId"
+                    [class.border-gray-200]="!f.error && !f.soporteId"
                   >
-                    <svg
-                      class="shrink-0"
-                      [class]="f.error ? 'text-red-400' : 'text-gray-400'"
-                      width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                      stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-                    >
-                      <path d="M9 2H4a1 1 0 00-1 1v10a1 1 0 001 1h8a1 1 0 001-1V6L9 2z"/>
-                      <polyline points="9,2 9,6 13,6"/>
-                    </svg>
-                    <div class="min-w-0 flex-1">
-                      <p class="text-xs font-medium text-gray-800 truncate">{{ f.nombre }}</p>
-                      @if (f.error) {
-                        <p class="text-xs text-red-500 mt-0.5" role="alert">{{ f.error }}</p>
+                    <!-- item type label -->
+                    @if (itemLabels()[f.itemCodigoAbreviacion]) {
+                      <p class="text-[10px] font-semibold uppercase tracking-wide text-gray-400 mb-1.5">{{ itemLabels()[f.itemCodigoAbreviacion] }}</p>
+                    }
+                    <!-- fila: icono + nombre + estado + acciones -->
+                    <div class="flex items-center gap-3">
+                      @if (f.uploading) {
+                        <svg class="shrink-0 animate-spin text-gray-400" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 2a10 10 0 0110 10"/></svg>
+                      } @else if (f.soporteId && !f.error) {
+                        <svg class="shrink-0 text-green-500" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><polyline points="5.5,8 7,9.5 10.5,6"/></svg>
                       } @else {
-                        <p class="text-xs text-gray-400 mt-0.5">{{ f.sizeMB.toFixed(1) }} MB</p>
+                        <svg
+                          class="shrink-0"
+                          [class]="f.error ? 'text-red-400' : 'text-gray-400'"
+                          width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                          stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                        >
+                          <path d="M9 2H4a1 1 0 00-1 1v10a1 1 0 001 1h8a1 1 0 001-1V6L9 2z"/>
+                          <polyline points="9,2 9,6 13,6"/>
+                        </svg>
                       }
+                      <div class="min-w-0 flex-1">
+                        <p class="text-xs font-medium text-gray-800 truncate">{{ f.nombre }}</p>
+                        @if (f.error) {
+                          <p class="text-xs text-red-500 mt-0.5" role="alert">{{ f.error }}</p>
+                        } @else if (f.uploading) {
+                          <p class="text-xs text-gray-400 mt-0.5">Subiendo...</p>
+                        } @else if (f.soporteId) {
+                          <p class="text-xs text-green-600 mt-0.5">Guardado</p>
+                        } @else {
+                          <p class="text-xs text-gray-400 mt-0.5">{{ f.sizeMB.toFixed(1) }} MB</p>
+                        }
+                      </div>
+                      @if (!f.error && !f.uploading) {
+                        <button
+                          type="button"
+                          class="shrink-0 rounded text-xs font-medium text-[#731514] hover:text-[#5e1212] hover:underline underline-offset-2 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#731514]"
+                          (click)="verArchivoLocal(f)"
+                          [attr.aria-label]="'Ver ' + f.nombre"
+                        >
+                          Ver
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="shrink-0 rounded p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#731514]"
+                        (click)="removeFile(f)"
+                        [attr.aria-label]="'Quitar ' + f.nombre"
+                      >
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                          <line x1="2" y1="2" x2="10" y2="10"/>
+                          <line x1="10" y1="2" x2="2" y2="10"/>
+                        </svg>
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      class="shrink-0 rounded p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#731514]"
-                      (click)="removeFile(f)"
-                      [attr.aria-label]="'Quitar ' + f.nombre"
-                    >
-                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                        <line x1="2" y1="2" x2="10" y2="10"/>
-                        <line x1="10" y1="2" x2="2" y2="10"/>
-                      </svg>
-                    </button>
+                    <!-- observación -->
+                    @if (!f.error) {
+                      @if (f.soporteId && obsGuardada()[f.docCrudId!]) {
+                        <!-- read-only: obs captured at upload or saved manually -->
+                        <p class="mt-2 text-xs text-gray-500">
+                          <span class="font-semibold">Obs.:</span> {{ obsGuardada()[f.docCrudId!] }}
+                        </p>
+                      } @else if (f.soporteId && f.docCrudId) {
+                        <!-- uploaded with no obs yet — allow adding -->
+                        <div class="mt-2 flex items-start gap-2">
+                          <textarea
+                            rows="1"
+                            class="min-w-0 flex-1 rounded border border-gray-200 bg-gray-50 px-2 py-1 text-xs text-gray-600 placeholder-gray-300 resize-none focus:outline-none focus:ring-1 focus:ring-[#731514]/30 focus:border-[#731514]/40"
+                            placeholder="Añadir observación (opcional)"
+                            [value]="obsEditLocal()[f.docCrudId] ?? ''"
+                            (input)="setObsEditLocal(f.docCrudId, $any($event.target).value)"
+                            [attr.aria-label]="'Observación para ' + f.nombre"
+                          ></textarea>
+                          <button
+                            type="button"
+                            class="shrink-0 rounded border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors duration-150 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                            (click)="guardarObs(f.docCrudId)"
+                            [disabled]="!obsEditLocal()[f.docCrudId] || obsSaving()[f.docCrudId]"
+                          >
+                            @if (obsSaving()[f.docCrudId]) { Guardando… } @else { Guardar }
+                          </button>
+                        </div>
+                        @if (obsSaved()[f.docCrudId]) {
+                          <p class="mt-1 text-xs text-green-600">Observación guardada.</p>
+                        }
+                        @if (obsErr()[f.docCrudId]) {
+                          <p class="mt-1 text-xs text-red-500">{{ obsErr()[f.docCrudId] }}</p>
+                        }
+                      } @else if (!f.soporteId) {
+                        <!-- still uploading — editable textarea captured at upload time -->
+                        <textarea
+                          rows="1"
+                          class="mt-2 w-full rounded border border-gray-200 bg-gray-50 px-2 py-1 text-xs text-gray-600 placeholder-gray-300 resize-none focus:outline-none focus:ring-1 focus:ring-[#731514]/30 focus:border-[#731514]/40"
+                          placeholder="Observación (opcional, se guarda al subir)"
+                          [value]="f.obs"
+                          (input)="setObsArchivo(f, $any($event.target).value)"
+                          [attr.aria-label]="'Observación para ' + f.nombre"
+                        ></textarea>
+                      }
+                    }
                   </li>
                 }
               </ul>
@@ -311,25 +399,84 @@
       <p class="text-sm text-gray-400 mb-5">No se pudieron cargar los documentos registrados.</p>
     } @else if (documentos().length > 0) {
       <section aria-labelledby="docs-heading" class="mb-5">
-        <h2 id="docs-heading" class="text-sm font-semibold text-gray-900 mb-3">Documentos enviados</h2>
+        <h2 id="docs-heading" class="text-sm font-semibold text-gray-900 mb-3">Documentos cargados</h2>
         <ul class="space-y-2">
           @for (doc of documentos(); track doc.Documento.Id) {
-            <li class="flex items-center gap-3 px-4 py-3 rounded-xl border border-gray-200 bg-white shadow-sm">
-              <svg class="shrink-0 text-gray-400" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M9 2H4a1 1 0 00-1 1v10a1 1 0 001 1h8a1 1 0 001-1V6L9 2z"/>
-                <polyline points="9,2 9,6 13,6"/>
-              </svg>
-              <span class="min-w-0 flex-1 truncate text-sm text-gray-700">{{ doc.Documento.Nombre }}</span>
-              <span class="shrink-0 text-xs text-gray-400">{{ doc.Documento.FechaCreacion | slice:0:10 }}</span>
-              <button
-                type="button"
-                class="shrink-0 rounded text-xs font-medium text-[#731514] hover:text-[#5e1212] hover:underline underline-offset-2 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#731514] disabled:text-gray-300 disabled:cursor-not-allowed disabled:no-underline"
-                (click)="verDocumento(doc)"
-                [disabled]="!doc.Archivo?.file"
-                [attr.aria-label]="'Ver ' + doc.Documento.Nombre"
-              >
-                Ver
-              </button>
+            <li
+              class="rounded-xl border bg-white px-4 py-3 shadow-sm"
+              [class.border-gray-200]="!(estadoCodigo() === 'RS' || estadoCodigo() === 'RO') || !obsGuardada()[doc.Documento.Id]"
+              [class.border-amber-300]="(estadoCodigo() === 'RS' || estadoCodigo() === 'RO') && !!obsGuardada()[doc.Documento.Id]"
+            >
+              <div class="flex items-center gap-3">
+                <svg class="shrink-0 text-gray-400" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 2H4a1 1 0 00-1 1v10a1 1 0 001 1h8a1 1 0 001-1V6L9 2z"/>
+                  <polyline points="9,2 9,6 13,6"/>
+                </svg>
+                <span class="min-w-0 flex-1 truncate text-sm text-gray-700">{{ doc.Documento.Nombre }}</span>
+                <span class="shrink-0 text-xs text-gray-400">{{ doc.Documento.FechaCreacion | slice:0:10 }}</span>
+                <button
+                  type="button"
+                  class="shrink-0 rounded text-xs font-medium text-[#731514] hover:text-[#5e1212] hover:underline underline-offset-2 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#731514] disabled:text-gray-300 disabled:cursor-not-allowed disabled:no-underline"
+                  (click)="verDocumento(doc)"
+                  [disabled]="!doc.Archivo?.file"
+                  [attr.aria-label]="'Ver ' + doc.Documento.Nombre"
+                >
+                  Ver
+                </button>
+                @if (esEditable()) {
+                  <button
+                    type="button"
+                    class="shrink-0 rounded p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#731514] disabled:opacity-40 disabled:cursor-not-allowed"
+                    (click)="borrarDocumento(doc)"
+                    [disabled]="!!deletingDoc()[doc.Documento.Id]"
+                    [attr.aria-label]="'Eliminar ' + doc.Documento.Nombre"
+                  >
+                    @if (deletingDoc()[doc.Documento.Id]) {
+                      <svg class="animate-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 2a10 10 0 0110 10"/></svg>
+                    } @else {
+                      <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="1,3 13,3"/><path d="M5 3V2h4v1"/><path d="M2 3l1 9a1 1 0 001 1h6a1 1 0 001-1l1-9"/>
+                        <line x1="5.5" y1="6" x2="5.5" y2="10"/><line x1="8.5" y1="6" x2="8.5" y2="10"/>
+                      </svg>
+                    }
+                  </button>
+                }
+              </div>
+              <!-- obs: read-only if exists, editable if empty and state is editable -->
+              @if (obsGuardada()[doc.Documento.Id]) {
+                <p
+                  class="mt-2 text-xs leading-relaxed"
+                  [class.text-amber-800]="estadoCodigo() === 'RS' || estadoCodigo() === 'RO'"
+                  [class.text-gray-500]="estadoCodigo() !== 'RS' && estadoCodigo() !== 'RO'"
+                >
+                  <span class="font-semibold">Obs.:</span> {{ obsGuardada()[doc.Documento.Id] }}
+                </p>
+              } @else if (esEditable()) {
+                <div class="mt-2 flex items-start gap-2">
+                  <textarea
+                    rows="1"
+                    class="min-w-0 flex-1 rounded border border-gray-200 bg-gray-50 px-2 py-1 text-xs text-gray-600 placeholder-gray-300 resize-none focus:outline-none focus:ring-1 focus:ring-[#731514]/30 focus:border-[#731514]/40"
+                    placeholder="Añadir observación (opcional)"
+                    [value]="obsEditLocal()[doc.Documento.Id] ?? ''"
+                    (input)="setObsEditLocal(doc.Documento.Id, $any($event.target).value)"
+                    [attr.aria-label]="'Observación para ' + doc.Documento.Nombre"
+                  ></textarea>
+                  <button
+                    type="button"
+                    class="shrink-0 rounded border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors duration-150 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                    (click)="guardarObs(doc.Documento.Id)"
+                    [disabled]="!obsEditLocal()[doc.Documento.Id] || obsSaving()[doc.Documento.Id]"
+                  >
+                    @if (obsSaving()[doc.Documento.Id]) { Guardando… } @else { Guardar }
+                  </button>
+                </div>
+                @if (obsSaved()[doc.Documento.Id]) {
+                  <p class="mt-1 text-xs text-green-600">Observación guardada.</p>
+                }
+                @if (obsErr()[doc.Documento.Id]) {
+                  <p class="mt-1 text-xs text-red-500">{{ obsErr()[doc.Documento.Id] }}</p>
+                }
+              }
             </li>
           }
         </ul>
@@ -348,6 +495,16 @@
       </div>
     }
 
+    <!-- ── Banner de error de envío ── -->
+    @if (envioError()) {
+      <div class="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 mb-5" role="alert">
+        <svg class="mt-0.5 shrink-0 text-red-500" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="8" cy="8" r="6"/><path d="M8 5v3M8 11v.01"/>
+        </svg>
+        <p class="text-sm text-red-800">{{ envioError() }}</p>
+      </div>
+    }
+
     <!-- ── Barra de acciones (solo modo editable) ── -->
     @if (esEditable()) {
       <div
@@ -358,41 +515,26 @@
         <button type="button" [class]="ghostBtnCls" (click)="volver()">Cancelar</button>
 
         @if (esInforme()) {
-          <button type="button" [class]="primaryBtnCls" (click)="verInforme()" aria-label="Ir al formulario de Informe de Gestión">
+          <button type="button" [class]="ghostBtnCls" (click)="verInforme()" aria-label="Ir al formulario de Informe de Gestión">
             Ir al Informe de Gestión
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
           </button>
-
-        } @else if (itemSeleccionado()) {
-          <button
-            type="button"
-            [class]="ghostBtnCls"
-            (click)="dispararFileInput()"
-            aria-label="Seleccionar archivos PDF para cargar"
-          >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/>
-              <polyline points="5,5 8,2 11,5"/>
-              <line x1="8" y1="2" x2="8" y2="10"/>
-            </svg>
-            Cargar soportes
-          </button>
-          <button
-            type="button"
-            [class]="primaryBtnCls"
-            [disabled]="!puedeEnviar()"
-            [attr.aria-disabled]="!puedeEnviar()"
-            (click)="enviarARevision()"
-          >
-            @if (enviando()) {
-              <svg class="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 2a10 10 0 0110 10"/></svg>
-              Enviando...
-            } @else {
-              Enviar a revisión
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
-            }
-          </button>
         }
+        <button
+          type="button"
+          [class]="primaryBtnCls"
+          [disabled]="!puedeEnviar()"
+          [attr.aria-disabled]="!puedeEnviar()"
+          (click)="enviarARevision()"
+        >
+          @if (enviando()) {
+            <svg class="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 2a10 10 0 0110 10"/></svg>
+            Enviando...
+          } @else {
+            Enviar a revisión
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
+          }
+        </button>
       </div>
     }
 

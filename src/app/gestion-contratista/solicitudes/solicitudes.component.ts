@@ -211,7 +211,7 @@ export class SolicitudesComponent implements OnInit {
   readonly solicitudesFiltradas = computed(() => {
     let list = this._solicitudes();
     if (this.filtroActivo() === 'accion') {
-      list = list.filter((s) => s.estado === 'CD' || s.estado === 'RS');
+      list = list.filter((s) => s.estado === 'CD' || s.estado === 'RS' || s.estado === 'RO');
     }
     const filters = this.colFilterValues();
     if (filters['ano']?.length) {
@@ -236,7 +236,7 @@ export class SolicitudesComponent implements OnInit {
   });
 
   readonly accionCount = computed(() =>
-    this._solicitudes().filter((s) => s.estado === 'CD' || s.estado === 'RS').length,
+    this._solicitudes().filter((s) => s.estado === 'CD' || s.estado === 'RS' || s.estado === 'RO').length,
   );
 
   readonly tabItems = computed<TabItem[]>(() => [
@@ -318,16 +318,16 @@ export class SolicitudesComponent implements OnInit {
   }
 
   accionBtnClass(estado: EstadoCode): string {
-    return estado === 'CD' || estado === 'RS' ? this.verSoporteBtnCls : this.verEstadoBtnCls;
+    return estado === 'CD' || estado === 'RS' || estado === 'RO' ? this.verSoporteBtnCls : this.verEstadoBtnCls;
   }
 
   accionBtnFullClass(estado: EstadoCode): string {
-    return estado === 'CD' || estado === 'RS' ? this.verSoporteFullBtnCls : this.verEstadoFullBtnCls;
+    return estado === 'CD' || estado === 'RS' || estado === 'RO' ? this.verSoporteFullBtnCls : this.verEstadoFullBtnCls;
   }
 
   accionBtnLabel(estado: EstadoCode): string {
     if (estado === 'CD') return 'Cargar soportes';
-    if (estado === 'RS') return 'Corregir soportes';
+    if (estado === 'RS' || estado === 'RO') return 'Corregir soportes';
     return 'Ver detalle';
   }
 
