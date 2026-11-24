@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TabBarComponent, TabItem } from '../shared/tab-bar.component';
 import { getRolesUsuario } from '../utils/auth.util';
@@ -132,18 +132,54 @@ const ROL_LABEL: Record<string, string> = {
 })
 
 export class HomeComponent {
-  readonly userRoles = getRolesUsuario();
-  readonly userRolLabels = this.userRoles.map((r) => ROL_LABEL[r] ?? r);
+  // ── Roles reactivos ────────────────────────────────────────────────────────
+  // El Core escribe localStorage.user después de completar el flujo de auth.
+  // Leer una sola vez en el constructor produce "sin secciones" en la primera
+  // carga. Se resuelve con un signal writable y polling de 150 ms.
+
+  readonly userRoles = signal<string[]>(getRolesUsuario());
+  /** true cuando ya sabemos si hay roles o no (sesión lista). */
+  readonly sesionLista = signal(getRolesUsuario().length > 0);
+
+  readonly userRolLabels = computed(() => this.userRoles().map((r) => ROL_LABEL[r] ?? r));
 
   /** Tabs visibles para este usuario (solo los de sus roles). */
-  readonly rolTabs: TabItem[] = ALL_TABS.filter((tab) =>
-    this.userRoles.some((r) => ROLE_TAB[r] === tab.id),
+  readonly rolTabs = computed(() =>
+    ALL_TABS.filter((tab) => this.userRoles().some((r) => ROLE_TAB[r] === tab.id)),
   );
 
-  /** Tab activo por defecto: el primero disponible. */
-  readonly rolActivo = signal<string>(this.rolTabs[0]?.id ?? '');
+  /** Tab activo; se inicializa en el constructor cuando los tabs están disponibles. */
+  readonly rolActivo = signal<string>('');
 
   readonly secciones = computed(() => SECCIONES_POR_TAB[this.rolActivo()] ?? []);
+
+  constructor() {
+    const initTabs = this.rolTabs();
+    if (initTabs.length > 0) {
+      this.rolActivo.set(initTabs[0].id);
+    } else {
+      // Roles aún no disponibles: sondear localStorage hasta que el Core los escriba
+      const intervalId = setInterval(() => {
+        const roles = getRolesUsuario();
+        if (roles.length > 0) {
+          this.userRoles.set(roles);
+          const firstTab = ALL_TABS.find((tab) => roles.some((r) => ROLE_TAB[r] === tab.id));
+          if (firstTab) this.rolActivo.set(firstTab.id);
+          this.sesionLista.set(true);
+          clearInterval(intervalId);
+        }
+      }, 150);
+      // Timeout de seguridad: 5 s → muestra "sin secciones" si de verdad no hay roles
+      const timeoutId = setTimeout(() => {
+        clearInterval(intervalId);
+        this.sesionLista.set(true);
+      }, 5000);
+      inject(DestroyRef).onDestroy(() => {
+        clearInterval(intervalId);
+        clearTimeout(timeoutId);
+      });
+    }
+  }
 
   // ── Literal class strings ───────────────────────────────────────────────────
 

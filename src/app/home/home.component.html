@@ -1,14 +1,14 @@
 <div class="min-h-screen bg-gray-50">
 
   <!-- Selector de rol (solo si el usuario tiene más de un tab) -->
-  @if (rolTabs.length > 1) {
+  @if (rolTabs().length > 1) {
     <nav
       class="border-b border-gray-200 bg-white px-4 sm:px-6 lg:px-8"
       aria-label="Selector de rol"
     >
       <div class="mx-auto max-w-7xl">
         <app-tab-bar
-          [tabs]="rolTabs"
+          [tabs]="rolTabs()"
           [active]="rolActivo()"
           (activeChange)="rolActivo.set($event)"
         />
@@ -17,11 +17,11 @@
   }
 
   <!-- Nota de roles activos -->
-  @if (userRolLabels.length > 0) {
+  @if (userRolLabels().length > 0) {
     <div class="border-b border-gray-100 bg-white px-4 py-2 sm:px-6 lg:px-8">
       <p class="mx-auto max-w-7xl text-xs text-gray-400">
         Secciones disponibles según los roles de su sesión:
-        @for (label of userRolLabels; track label; let last = $last) {
+        @for (label of userRolLabels(); track label; let last = $last) {
           <span class="font-medium text-gray-500">{{ label }}</span>@if (!last) {<span class="mx-1">,</span>}
         }
       </p>
@@ -31,8 +31,18 @@
   <!-- Contenido -->
   <main class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
 
-    @if (rolTabs.length === 0) {
-      <!-- Sin roles reconocidos -->
+    @if (!sesionLista()) {
+      <!-- Sesión aún cargando — skeleton mientras el Core termina el flujo de auth -->
+      <div class="animate-pulse space-y-3" aria-busy="true" aria-label="Cargando secciones">
+        <div class="h-3.5 w-44 rounded bg-gray-200"></div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          @for (i of [1, 2, 3]; track i) {
+            <div class="h-24 rounded-xl border border-gray-100 bg-white shadow-sm"></div>
+          }
+        </div>
+      </div>
+    } @else if (rolTabs().length === 0) {
+      <!-- Sin roles reconocidos (sesión lista, pero sin roles en este módulo) -->
       <div class="rounded-xl border border-gray-100 bg-white px-5 py-12 text-center shadow-sm">
         <p class="text-sm text-gray-400">
           Tu usuario no tiene secciones disponibles en este módulo. Contacta al administrador.

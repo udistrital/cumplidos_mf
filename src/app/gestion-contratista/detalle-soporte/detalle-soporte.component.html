@@ -61,11 +61,7 @@
 
     <!-- ── Resumen del contrato ── -->
     <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm mb-5">
-      <!-- Campos pendientes de administrativa_jbpm — se muestran con "—" hasta conectar el endpoint -->
-      <p class="text-sm font-medium text-gray-900 leading-relaxed mb-4">
-        — Objeto del contrato (pendiente administrativa_jbpm)
-      </p>
-      <dl class="grid grid-cols-2 md:grid-cols-4 gap-y-4 gap-x-6 border-t border-gray-100 pt-4">
+      <dl class="grid grid-cols-2 md:grid-cols-4 gap-y-4 gap-x-6">
         <div>
           <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">Contrato</dt>
           <dd class="mt-1 text-sm text-gray-700 tabular-nums">{{ pago()!.NumeroContrato }}-{{ pago()!.VigenciaContrato }}</dd>
