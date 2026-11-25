@@ -95,6 +95,7 @@ interface PagoMensual {
 
 interface InformeCrud {
   Id: number;
+  FechaCreacion?: string;
   PagoMensualId: { Id: number };
   Proceso: string;
   PeriodoInformeInicio: string;
@@ -104,6 +105,7 @@ interface InformeCrud {
 
 interface ActividadEspecificaCrud {
   Id?: number;
+  FechaCreacion?: string;
   ActividadEspecifica: string;
   Avance: number;
   Activo: boolean;
@@ -112,6 +114,7 @@ interface ActividadEspecificaCrud {
 
 interface ActividadRealizadaCrud {
   Id?: number;
+  FechaCreacion?: string;
   Actividad: string;
   ProductoAsociado: string;
   Evidencia: string;
@@ -171,6 +174,7 @@ function crudToActividades(cruds: ActividadEspecificaCrud[]): ActividadItem[] {
     .filter((a) => a.Activo !== false)
     .map((a) => ({
       crudId: a.Id,
+      fechaCreacion: a.FechaCreacion,
       actividadEspecifica: a.ActividadEspecifica,
       avance: Math.round(a.Avance ?? 0),
       activo: true,
@@ -179,6 +183,7 @@ function crudToActividades(cruds: ActividadEspecificaCrud[]): ActividadItem[] {
         .filter((ar) => ar.Activo !== false)
         .map((ar) => ({
           crudId: ar.Id,
+          fechaCreacion: ar.FechaCreacion,
           actividad: ar.Actividad,
           productoAsociado: ar.ProductoAsociado,
           evidencias: deserializeEvidencias(ar.Evidencia),
@@ -192,14 +197,17 @@ function crudToActividades(cruds: ActividadEspecificaCrud[]): ActividadItem[] {
  *
  * forCreate=false (PUT): incluye crudId para actualizar filas existentes;
  *   incluye inactivas con crudId para desactivarlas (soft-delete).
- * forCreate=true  (POST): omite todos los IDs — el CRUD asigna nuevos por secuencia.
- *   Enviar id=N de otra fila → PK conflict → rollback completo incluyendo el informe padre.
+ *   También incluye FechaCreacion cuando está presente — ver asignarFechasOrden().
+ * forCreate=true  (POST): omite todos los IDs y FechaCreacion — el CRUD asigna nuevos
+ *   por secuencia y el ORM pone auto_now_add. Enviar id=N de otra fila → PK conflict
+ *   → rollback completo incluyendo el informe padre.
  */
 function actividadesToCrud(acts: ActividadItem[], forCreate = false): ActividadEspecificaCrud[] {
   return acts
     .filter(a => a.activo || (!forCreate && (a.crudId ?? 0) > 0))
     .map((a) => ({
       ...(!forCreate && a.crudId ? { Id: a.crudId } : {}),
+      ...(!forCreate && a.fechaCreacion ? { FechaCreacion: a.fechaCreacion } : {}),
       ActividadEspecifica: a.actividadEspecifica,
       Avance: Math.round(a.avance),
       Activo: a.activo,
@@ -207,10 +215,80 @@ function actividadesToCrud(acts: ActividadItem[], forCreate = false): ActividadE
         .filter(ar => ar.activo || (!forCreate && (ar.crudId ?? 0) > 0))
         .map((ar) => ({
           ...(!forCreate && ar.crudId ? { Id: ar.crudId } : {}),
+          ...(!forCreate && ar.fechaCreacion ? { FechaCreacion: ar.fechaCreacion } : {}),
           Actividad: ar.actividad,
           ProductoAsociado: ar.productoAsociado,
           Evidencia: serializeEvidencias(ar.evidencias),
           Activo: ar.activo,
+        })),
+    }));
+}
+
+/**
+ * Asigna FechaCreacion a cada actividad del signal para representar su posición.
+ *
+ * La tabla actividad_especifica / actividad_realizada no tiene columna de orden.
+ * El MID las devuelve siempre ordenadas por fecha_creacion asc (helpers/informe.go).
+ * Se aprovecha ese campo como sustituto de orden: se ancla al momento de creación del
+ * informe y se suma 1 minuto por posición. Así el orden que el contratista define en
+ * pantalla queda persistido sin necesitar un cambio de esquema en la base de datos.
+ *
+ * Para las actividades realizadas se ancla sobre el timestamp de su actividad específica
+ * padre (que ya incorpora el offset de posición de nivel 1), sumando 1 min por posición
+ * dentro del padre. Los ordenes de hijos de distintos padres pueden solaparse en valor
+ * absoluto, pero el MID los filtra por actividadespecificaid, así que no interfieren.
+ *
+ * Solo se llama en el path PUT (actualización). En el path POST (creación inicial) el
+ * ORM de Beego aplica auto_now_add a cada INSERT del bucle; como el bucle recorre el
+ * array en orden de posición, el orden inicial queda correcto sin intervención.
+ *
+ * Precondición: anchor debe ser un ISO-8601 válido (FechaCreacion del Informe, obtenida
+ * del GET después del primer POST). Si no es válido, devuelve el array sin modificar.
+ */
+function asignarFechasOrden(actividades: ActividadItem[], anchor: string): ActividadItem[] {
+  const base = new Date(anchor).getTime();
+  if (isNaN(base)) return actividades;
+  const STEP_MS = 60_000; // 1 minuto por posición — garantiza unicidad entre actividades
+  let actPos = 0;
+  return actividades.map((a) => {
+    if (!a.activo) return a;
+    const actMs    = base + actPos * STEP_MS;
+    const actFecha = new Date(actMs).toISOString();
+    actPos++;
+    let arPos = 0;
+    const realizadas = (a.actividadesRealizadas ?? []).map((ar) => {
+      if (!ar.activo) return ar;
+      const arFecha = new Date(actMs + arPos * STEP_MS).toISOString();
+      arPos++;
+      return { ...ar, fechaCreacion: arFecha };
+    });
+    return { ...a, fechaCreacion: actFecha, actividadesRealizadas: realizadas };
+  });
+}
+
+/**
+ * Convierte actividades del signal al formato del MID para PUT /informe/{id}.
+ * El MID (helpers.UpdateInformeById) hace DELETE+INSERT de todas las actividades,
+ * por lo que no se necesitan IDs (serán reasignados por secuencia) y solo se envían
+ * las activas. FechaCreacion se incluye siempre — INSERT la respeta cuando no es cero,
+ * preservando así el orden de posición que asignarFechasOrden() calculó.
+ */
+function actividadesParaMid(acts: ActividadItem[]): ActividadEspecificaCrud[] {
+  return acts
+    .filter(a => a.activo)
+    .map((a) => ({
+      ...(a.fechaCreacion ? { FechaCreacion: a.fechaCreacion } : {}),
+      ActividadEspecifica: a.actividadEspecifica,
+      Avance: Math.round(a.avance),
+      Activo: true,
+      ActividadesRealizadas: (a.actividadesRealizadas ?? [])
+        .filter(ar => ar.activo)
+        .map((ar) => ({
+          ...(ar.fechaCreacion ? { FechaCreacion: ar.fechaCreacion } : {}),
+          Actividad: ar.actividad,
+          ProductoAsociado: ar.productoAsociado,
+          Evidencia: serializeEvidencias(ar.evidencias),
+          Activo: true,
         })),
     }));
 }
@@ -288,7 +366,9 @@ export class InformeContratistaComponent implements OnInit {
 
   // ── Informe guardado ──────────────────────────────────────────────────────
   /** Id del informe en la DB; null = informe nuevo. */
-  readonly informeId      = signal<number | null>(null);
+  readonly informeId            = signal<number | null>(null);
+  /** FechaCreacion del informe, usada como ancla para el orden de posición vía fecha_creacion. */
+  readonly informeFechaCreacion = signal<string>('');
 
   // ── Formulario ────────────────────────────────────────────────────────────
   readonly proceso        = signal('');
@@ -297,9 +377,15 @@ export class InformeContratistaComponent implements OnInit {
   readonly actividades    = signal<ActividadItem[]>([]);
 
   // ── Guardado ──────────────────────────────────────────────────────────────
-  readonly guardando      = signal(false);
-  readonly guardadoOk     = signal(false);
-  readonly guardadoError  = signal<string | null>(null);
+  readonly guardando        = signal(false);
+  readonly guardadoOk       = signal(false);
+  readonly guardadoError    = signal<string | null>(null);
+  readonly ultimoGuardado   = signal<Date | null>(null);
+  readonly ultimoGuardadoLabel = computed(() => {
+    const d = this.ultimoGuardado();
+    if (!d) return '';
+    return d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  });
 
   // ── Visor PDF ─────────────────────────────────────────────────────────────
   readonly visorAbierto   = signal(false);
@@ -499,6 +585,9 @@ export class InformeContratistaComponent implements OnInit {
 
   private aplicarInforme(informe: InformeCrud, esClonado: boolean): void {
     this.informeId.set(esClonado ? null : informe.Id);
+    // Ancla para el orden de posición vía fecha_creacion (ver asignarFechasOrden).
+    // En clonado no aplica: el nuevo informe aún no existe y el ORM asignará fechas propias.
+    this.informeFechaCreacion.set(esClonado ? '' : (informe.FechaCreacion ?? ''));
     this.proceso.set(informe.Proceso ?? '');
     // Para clonado limpiar fechas para que el contratista las ajuste
     this.periodoInicio.set(esClonado ? '' : isoDateStr(informe.PeriodoInformeInicio));
@@ -507,9 +596,15 @@ export class InformeContratistaComponent implements OnInit {
     if (esClonado) {
       // Los crudIds pertenecen al informe del mes anterior — quitarlos para que el POST
       // no los envíe como IDs explícitos (causaría PK conflict y rollback completo).
+      // fechaCreacion también pertenece al informe anterior — limpiarla para que el ORM
+      // asigne nuevas durante el POST (auto_now_add aplica cuando el campo es cero).
       acts.forEach(a => {
-        a.crudId = undefined;
-        a.actividadesRealizadas.forEach(ar => { ar.crudId = undefined; });
+        a.crudId        = undefined;
+        a.fechaCreacion = undefined;
+        a.actividadesRealizadas.forEach(ar => {
+          ar.crudId        = undefined;
+          ar.fechaCreacion = undefined;
+        });
       });
     }
     this.actividades.set(acts);
@@ -557,30 +652,68 @@ export class InformeContratistaComponent implements OnInit {
             .pipe(catchError(() => of(null))).toPromise();
           const informeCargado = extractData<InformeCrud[]>(informeRes)?.[0] ?? null;
           if (informeCargado) {
+            // Capturar la FechaCreacion del informe como ancla para el orden de posición.
+            // A partir de aquí los PUT pueden usar asignarFechasOrden().
+            if (informeCargado.FechaCreacion) {
+              this.informeFechaCreacion.set(informeCargado.FechaCreacion);
+            }
             this.actividades.set(crudToActividades(informeCargado.ActividadesEspecificas ?? []));
           }
         }
       } else {
-        // PUT: incluye crudIds para actualizar existentes; los nuevos (sin crudId) se insertan.
-        await this.crudSvc.actualizarInforme(id, {
+        // PUT vía MID — el MID hace DELETE+INSERT de todas las actividades (helpers.UpdateInformeById).
+        // INSERT respeta FechaCreacion cuando no es cero, lo que persiste el orden de pantalla.
+        // El CRUD PUT (o.Update) ignora fecha_creacion por auto_now_add → nunca usar crudSvc aquí.
+        //
+        // Regla sin excepciones: recalcular FechaCreacion a TODAS las actividades activas
+        // según su posición en el array, usando la FechaCreacion del informe como ancla.
+        const actsConFechas = asignarFechasOrden(this.actividades(), this.informeFechaCreacion());
+
+        // Instrumentación: qué se envía al MID
+        console.group('[informe PUT] actividades a enviar');
+        actsConFechas.filter(a => a.activo).forEach((a, pos) => {
+          console.log(`  esp[${pos}] "${a.actividadEspecifica.slice(0, 40)}" fecha=${a.fechaCreacion}`);
+          a.actividadesRealizadas.filter(ar => ar.activo).forEach((ar, arPos) => {
+            console.log(`    rea[${arPos}] "${ar.actividad.slice(0, 40)}" fecha=${ar.fechaCreacion}`);
+          });
+        });
+        console.groupEnd();
+
+        await this.midSvc.actualizarInforme(id, {
           ...baseBody,
           Id: id,
-          ActividadesEspecificas: actividadesToCrud(this.actividades(), false),
+          ActividadesEspecificas: actividadesParaMid(actsConFechas),
         }).toPromise();
-        // Limpiar actividades inactivas del signal (ya desactivadas en DB por el PUT).
-        this.actividades.update(list =>
-          list
-            .filter(a => a.activo)
-            .map(a => ({ ...a, actividadesRealizadas: a.actividadesRealizadas.filter(ar => ar.activo) })),
-        );
+
+        // MID DELETE+INSERT → todos los crudIds cambian → siempre recargar para capturarlos.
+        const informeRes = await this.midSvc.getInforme(this.pagoMensualId)
+          .pipe(catchError(() => of(null))).toPromise();
+        const informeCargado = extractData<InformeCrud[]>(informeRes)?.[0] ?? null;
+        if (informeCargado) {
+          this.actividades.set(crudToActividades(informeCargado.ActividadesEspecificas ?? []));
+
+          // Instrumentación: orden devuelto por el MID tras recargar
+          console.group('[informe PUT] orden devuelto por MID');
+          (informeCargado.ActividadesEspecificas ?? []).forEach((a, pos) => {
+            console.log(`  esp[${pos}] "${a.ActividadEspecifica.slice(0, 40)}" fecha=${a.FechaCreacion}`);
+            (a.ActividadesRealizadas ?? []).forEach((ar, arPos) => {
+              console.log(`    rea[${arPos}] "${ar.Actividad.slice(0, 40)}" fecha=${ar.FechaCreacion}`);
+            });
+          });
+          console.groupEnd();
+        }
       }
+      this.ultimoGuardado.set(new Date());
+      this.guardadoError.set(null);
       if (mostrarOk) {
         this.guardadoOk.set(true);
         setTimeout(() => this.guardadoOk.set(false), 3000);
       }
     } catch (err) {
       console.error('Error guardando informe:', err);
-      if (mostrarOk) this.guardadoError.set('No se pudo guardar el informe.');
+      // No recargar desde el servidor: el signal conserva lo que el usuario tenía
+      // en memoria. Recargar mostraría el estado parcial que quedó en la DB.
+      this.guardadoError.set('No se pudo guardar. Los cambios se conservan en pantalla — intenta guardar de nuevo.');
     } finally {
       this.guardando.set(false);
     }

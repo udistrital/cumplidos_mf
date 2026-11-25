@@ -22,6 +22,7 @@ export interface EvidenciaItem {
 
 export interface ActividadRealizadaItem {
   crudId?: number;
+  fechaCreacion?: string;
   actividad: string;
   productoAsociado: string;
   evidencias: EvidenciaItem[];
@@ -30,6 +31,7 @@ export interface ActividadRealizadaItem {
 
 export interface ActividadItem {
   crudId?: number;
+  fechaCreacion?: string;
   actividadEspecifica: string;
   avance: number;
   activo: boolean;
