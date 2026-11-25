@@ -301,12 +301,39 @@ Para cada actividad en el body del PUT:
 - `o.Read({Id: 0})` falla + `activo=true` → `o.Insert` (inserta nueva con Id por secuencia)
 - `o.Read({Id: crudId})` existe + `activo=false` → `o.Update` con activo=false (soft-delete)
 
-### Orden de actividades — sin columna de orden
+### Orden de actividades — fecha_creacion como campo de orden
 
-`actividad_especifica` solo tiene: `id, actividad_especifica, avance, fecha_creacion,
-fecha_modificacion, activo, informe_id`. El MID ordena por `fecha_creacion asc` al leer.
-El orden que el contratista define en pantalla **no se persiste** — solo afecta al PDF generado
-en esa sesión. Añadir columna `orden integer` requiere cambio de esquema → propuesta para reunión.
+`actividad_especifica` / `actividad_realizada` no tienen columna `orden`. El MID las devuelve
+ordenadas por `fecha_creacion asc` (`GetActividadesEspecificas`, `GetActividadesRealizadas`).
+
+**Mecanismo de persistencia del orden (implementado):** se usa `fecha_creacion` como campo
+de orden sustituto. En cada PUT, `asignarFechasOrden()` recalcula el timestamp de todas las
+actividades activas usando la `FechaCreacion` del informe como ancla y sumando 1 minuto por
+posición. Esto se envía vía `midSvc.actualizarInforme` (MID PUT → DELETE+INSERT), porque
+INSERT respeta valores no-cero en `fecha_creacion`. El CRUD PUT (`crudSvc.actualizarInforme`
+→ `o.Update`) no sirve para este propósito: Beego 1.x excluye `fecha_creacion` del SQL de
+UPDATE por el tag `auto_now_add`.
+
+**Diferencia deliberada respecto al sistema actual:** el guardado del informe en este MF pasa
+por el MID, no directamente por el CRUD como hace el legacy. Motivo: la ruta directa al CRUD
+no puede reescribir `fecha_creacion` porque su capa de persistencia la excluye de las
+actualizaciones — sin el MID, el orden no se puede persistir.
+
+**Garantías del PUT vía MID — hallazgo de fondo:**
+`UpdateInformeById` (MID) realiza cinco o más llamadas HTTP independientes al CRUD sin
+transacción envolvente: (1) PUT cabecera del informe, (2) GET actividades actuales,
+(3) INSERT actividades nuevas, (4) DELETE actividades antiguas. Cada llamada abre y cierra
+su propia transacción en PostgreSQL.
+
+Contrasta con `AddInformeCompleto` (POST), que ejecuta todo en una única transacción dentro
+del CRUD con rollback total ante cualquier fallo. **Dos operaciones equivalentes con
+garantías distintas en el mismo servicio.**
+
+Para reducir el riesgo de pérdida de datos se sigue el orden **insert-first / delete-last**
+(paso 3 antes de paso 4): si falla el DELETE, el informe queda con duplicados (viejos + nuevos),
+que el siguiente guardado limpia. Duplicados son recuperables; datos borrados sin respaldo no.
+El cliente refuerza este comportamiento: en caso de error HTTP no recarga desde el servidor
+(preserva el estado en memoria) y muestra un mensaje explícito al usuario.
 
 ### Gestor documental — dos campos de nombre distintos
 
