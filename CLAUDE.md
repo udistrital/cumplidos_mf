@@ -402,6 +402,7 @@ cd ~/go/src/github.com/udistrital/cumplidos_mf && npm start
 |---|---|
 | `orden integer` en `actividad_especifica` y `actividad_realizada` | Sin esta columna el orden que el contratista define en pantalla no persiste. El MID ordena por `fecha_creacion asc`. Necesita migración de esquema en pgtst y producción. |
 | Reenvío sin corrección tras rechazo | El legacy solo verifica `if (self.documentos)`. El contratista puede reenviar sin modificar nada. Mejora: exigir al menos un documento nuevo para reenviar desde estado RS/RO. |
+| Ausencia de parametrización habilita la carga (igual que "período sin límite") | Cuando no hay ningún registro en `fechas_carga_cumplidos` para la dependencia/mes/año, el MID devuelve `CargaHabilitada: true` — mismo resultado que el período sin límite explícito (`FechaInicio=0001-01-01`). El legacy se comporta igual (`carga_documentos_contratista.js:696-698`). Ambos son correctos por diseño: sin decisión del supervisor → no bloquear. Pero la pantalla de parametrización ofrece los dos estados como opciones distintas ("sin límite" vs. ninguna fila), y hoy son indistinguibles en tiempo de ejecución. Decisión pendiente: ¿debe la ausencia de configuración bloquear o habilitar? Cambiar el comportamiento rompe todas las solicitudes de prueba existentes que no tienen parametrización. |
 
 ---
 
