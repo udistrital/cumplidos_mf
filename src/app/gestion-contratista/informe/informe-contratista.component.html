@@ -126,6 +126,9 @@
           </button>
           <div class="flex items-center gap-2">
             <span>Guardado automático cada 7 min</span>
+            @if (ultimoGuardadoLabel()) {
+              <span class="text-gray-500">· Último: {{ ultimoGuardadoLabel() }}</span>
+            }
             @if (guardadoOk()) {
               <span class="flex items-center gap-1 text-green-600" role="status">
                 <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8.5 2 5.5"/></svg>
