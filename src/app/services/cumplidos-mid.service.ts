@@ -111,4 +111,8 @@ export class CumplidosMidService {
       `${this.base}/solicitudes_ordenador_contratistas/certificaciones/${dependencia}/${mes}/${ano}`,
     );
   }
+
+  actualizarInforme(id: number, body: object) {
+    return this.http.put<unknown>(`${this.base}/informe/${id}`, body);
+  }
 }
