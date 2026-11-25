@@ -32,28 +32,74 @@ nvm use 22.23.5
 echo "  Node: $(node --version)  |  npm: $(npm --version)"
 
 # 3. Liberar servicios previos
-# lsof -ti:PORT no funciona en WSL1 (no ve sockets de red).
-# Se mata por directorio de trabajo — cubre tanto el proceso go run como el
-# binario compilado hijo que Beego/Go spawean en /tmp/go-buildXXX.
+# lsof -ti:PORT no funciona en WSL1. Se mata por inode de socket en /proc/net/tcp,
+# que es una lectura de texto puro y sí funciona en WSL1.
+# Esto también mata el binario compilado que Go crea en /tmp/go-buildXXX,
+# que kill_by_cwd no podía alcanzar (su cwd es el directorio temporal, no el repo).
 echo ""
-echo "→ Liberando servicios previos (por directorio)..."
-kill_by_cwd() {
-  local dir="$1" label="$2"
-  local pids
-  pids=$(for pid in $(ls /proc 2>/dev/null | grep -E '^[0-9]+$'); do
-    cwd=$(readlink -f /proc/"$pid"/cwd 2>/dev/null) || continue
-    [ "$cwd" = "$dir" ] && echo "$pid"
-  done)
-  if [ -n "$pids" ]; then
-    # shellcheck disable=SC2086
-    kill $pids 2>/dev/null && echo "  $label: PIDs $pids terminados" || true
-  fi
+echo "→ Liberando servicios previos (por puerto)..."
+
+# Puerto decimal → hex uppercase 4 dígitos (formato columna local_address de /proc/net/tcp)
+_port_hex() { printf '%04X' "$1"; }
+
+# Inodes de sockets en estado LISTEN (código 0A) en el puerto dado.
+_listening_inodes() {
+  local hex=":$(_port_hex "$1")"
+  awk -v p="$hex" '$2 ~ p && $4 == "0A" {print $10}' \
+    /proc/net/tcp /proc/net/tcp6 2>/dev/null | sort -u
 }
-kill_by_cwd "$BASE/cumplidos_crud"     "cumplidos_crud"
-kill_by_cwd "$BASE/cumplidos_mid"      "cumplidos_mid"
-kill_by_cwd "$BASE/cumplidos_mf"       "cumplidos_mf"
-kill_by_cwd "$BASE/cumplidos_root_mf"  "cumplidos_root_mf"
-sleep 2
+
+# Mata todos los PIDs que poseen un socket escuchando en el puerto.
+# Nunca mata el propio script ($$) ni su shell padre ($PPID).
+kill_by_port() {
+  local port="$1" label="$2"
+  local inodes
+  inodes=$(_listening_inodes "$port")
+  [ -z "$inodes" ] && return 0
+  for pid in $(ls /proc 2>/dev/null | grep -E '^[0-9]+$'); do
+    [ "$pid" -eq "$$" ]    && continue
+    [ "$pid" -eq "$PPID" ] && continue
+    local fddir="/proc/$pid/fd"
+    [ -d "$fddir" ] || continue
+    for fd in "$fddir"/*; do
+      local link
+      link=$(readlink "$fd" 2>/dev/null) || continue
+      [[ "$link" == socket:* ]] || continue
+      local sock_inode="${link#socket:[}"
+      sock_inode="${sock_inode%]}"
+      for inode in $inodes; do
+        if [ "$sock_inode" = "$inode" ]; then
+          kill "$pid" 2>/dev/null
+          echo "  $label :$port — PID $pid terminado"
+          break 2
+        fi
+      done
+    done
+  done
+}
+
+# Bloquea hasta que el puerto no tenga ningún socket LISTEN (o timeout segundos).
+wait_port_free() {
+  local port="$1" timeout="${2:-12}" elapsed=0
+  while [ -n "$(_listening_inodes "$port")" ]; do
+    sleep 1; elapsed=$((elapsed + 1))
+    if [ "$elapsed" -ge "$timeout" ]; then
+      echo "  ADVERTENCIA: :$port sigue ocupado después de ${timeout}s — puede haber conflicto al arrancar"
+      return 1
+    fi
+  done
+}
+
+for port_label in "8100:cumplidos_crud" "8101:cumplidos_mid" "4210:cumplidos_mf" "4200:cumplidos_root"; do
+  kill_by_port "${port_label%%:*}" "${port_label##*:}"
+done
+
+printf "  Verificando que los puertos quedaron libres..."
+all_free=true
+for port in 8100 8101 4210 4200; do
+  wait_port_free "$port" 12 || all_free=false
+done
+$all_free && echo " OK" || true
 
 # 4. cumplidos_crud — puerto 8100
 echo ""
