@@ -5,6 +5,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom } from 'rxjs';
 
 import { EstadoChipComponent } from '../../shared/estado-chip.component';
@@ -22,12 +23,25 @@ import {
 } from '../../shared/soportes-panel.component';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
 import { ConfirmDialogService } from '../../shared/confirm-dialog.service';
+import {
+  SingleSelectDropdownComponent,
+  SingleSelectOption,
+} from '../../shared/single-select-dropdown.component';
+import { TabBarComponent, TabItem } from '../../shared/tab-bar.component';
 import { CumplidosMidService } from '../../services/cumplidos-mid.service';
 import { CumplidosCrudService } from '../../services/cumplidos-crud.service';
+import { AgoraService } from '../../services/agora.service';
 import { getDocumento } from '../../utils/auth.util';
 import { extractData } from '../../utils/api.util';
 import { MAIN_WIDE } from '../../shared/layout';
 import { ESTADO_CONFIG, SORT_PRIORITY } from '../../shared/estado.constants';
+import { LOGO_UD_ESCUDO } from './logo-escudo-ud';
+import {
+  crearCertificacionPDF,
+  buildCertFilename,
+  calcMesSeguridadSocial,
+  CertificacionRow,
+} from './generar-certificacion';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -86,7 +100,24 @@ interface CumplidoBandejaItem {
   documentoPersonaId: string;
 }
 
+interface PersonaCert {
+  NumDocumento: string;
+  Nombre: string;
+  NumeroContrato: string;
+  Vigencia: number;
+  NumeroCdp: string;
+  Rubro: string;
+}
+
 type SortCol = 'dependencia' | 'rubro' | 'contrato' | 'vigencia' | 'mes' | 'estado';
+
+// ── Cert constants ─────────────────────────────────────────────────────────────
+
+const MES_NOMBRES_CERT = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+];
+const THIS_YEAR = new Date().getFullYear();
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -102,6 +133,8 @@ type SortCol = 'dependencia' | 'rubro' | 'contrato' | 'vigencia' | 'mes' | 'esta
     TableCardDirective,
     SoportesPanelComponent,
     ConfirmDialogComponent,
+    SingleSelectDropdownComponent,
+    TabBarComponent,
   ],
   templateUrl: './bandeja-supervisor.component.html',
 })
@@ -110,7 +143,9 @@ export class BandejaSupervisorComponent implements OnInit {
 
   private readonly midSvc = inject(CumplidosMidService);
   private readonly crudSvc = inject(CumplidosCrudService);
+  private readonly agoraSvc = inject(AgoraService);
   private readonly confirmSvc = inject(ConfirmDialogService);
+  private readonly sanitizer = inject(DomSanitizer);
 
   // ── State ───────────────────────────────────────────────────────────────────
   readonly cargando = signal(true);
@@ -123,6 +158,41 @@ export class BandejaSupervisorComponent implements OnInit {
   readonly selectedIds = signal<Set<number>>(new Set());
   readonly aprobandoMasivo = signal(false);
   readonly colFilterValues = signal<Record<string, string[]>>({});
+
+  // ── Cert state ───────────────────────────────────────────────────────────────
+  readonly certDependenciasOptions = signal<SingleSelectOption[]>([]);
+  readonly certMesesOptions: SingleSelectOption[] = MES_NOMBRES_CERT.map((label, i) => ({
+    value: String(i + 1),
+    label,
+  }));
+  readonly certAniosOptions: SingleSelectOption[] = [THIS_YEAR, THIS_YEAR - 1].map((a) => ({
+    value: String(a),
+    label: String(a),
+  }));
+
+  readonly certDependencia = signal('');
+  readonly certMes = signal('');
+  readonly certAnio = signal('');
+  readonly certFecha = signal('');
+  readonly generandoCert = signal(false);
+
+  readonly visorAbierto = signal(false);
+  readonly visorTab = signal<string>('inversion');
+  readonly visorTabs = signal<TabItem[]>([]);
+  readonly pdfDataUrlInversion = signal<SafeResourceUrl>('');
+  readonly pdfDataUrlFuncionamiento = signal<SafeResourceUrl>('');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private pdfDocInversion: any = null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private pdfDocFuncionamiento: any = null;
+  private pdfFilenameInversion = '';
+  private pdfFilenameFuncionamiento = '';
+
+  readonly activePdfUrl = computed(() =>
+    this.visorTab() === 'inversion'
+      ? this.pdfDataUrlInversion()
+      : this.pdfDataUrlFuncionamiento(),
+  );
 
   // ── Column definitions ────────────────────────────────────────────────────
   readonly tableColumns = computed((): TableColumn[] => [
@@ -329,12 +399,197 @@ export class BandejaSupervisorComponent implements OnInit {
   readonly rubroFuncionamientoCls =
     'inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600';
 
+  readonly selectCls =
+    'block w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm transition-colors duration-150 focus:border-[#731514] focus:outline-none focus:ring-2 focus:ring-[#731514]/30';
+
+  readonly certBtnCls =
+    'inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-600 transition-colors duration-150 hover:border-gray-300 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#731514] disabled:cursor-not-allowed disabled:opacity-40';
+
+  readonly visorPrimaryBtnCls =
+    'inline-flex items-center justify-center gap-2 rounded-md bg-[#731514] px-4 py-2.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-[#5e1212] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#731514]';
+
+  readonly visorGhostBtnCls =
+    'inline-flex items-center justify-center gap-2 rounded-md border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 transition-colors duration-150 hover:bg-gray-50 hover:border-gray-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#731514]';
+
   // ── Lifecycle ───────────────────────────────────────────────────────────────
   ngOnInit(): void {
     this.cargarSolicitudes();
+    this.cargarDependenciasCert();
   }
 
   // ── Data loading ────────────────────────────────────────────────────────────
+  // ── Cert — cargar dependencias ───────────────────────────────────────────────
+  private cargarDependenciasCert(): void {
+    const doc = getDocumento();
+    if (!doc) return;
+    this.midSvc.getDependenciasSupervisor(doc).subscribe({
+      next: (res) => {
+        const deps = extractData<{ Codigo: string; Nombre: string }[]>(res) ?? [];
+        this.certDependenciasOptions.set(
+          deps.map((d) => ({ value: d.Codigo, label: d.Nombre })),
+        );
+      },
+      error: () => {
+        // Sin dependencias no bloqueamos la pantalla — el dropdown quedará vacío
+        console.warn('[BandejaSupervisor] No se pudieron cargar las dependencias del supervisor');
+      },
+    });
+  }
+
+  // ── Cert — generar ────────────────────────────────────────────────────────────
+  async generarCertificado(): Promise<void> {
+    const depCodigo = this.certDependencia();
+    const mesStr = this.certMes();
+    const anoStr = this.certAnio();
+
+    if (!depCodigo || !mesStr || !anoStr) {
+      await this.confirmSvc.confirm({
+        title: 'Campos incompletos',
+        message: 'Seleccione la dependencia, el mes y el año para generar el certificado.',
+        variant: 'info',
+        cancelLabel: 'Entendido',
+      });
+      return;
+    }
+
+    const mes = parseInt(mesStr, 10);
+    const ano = parseInt(anoStr, 10);
+    const depNombre =
+      this.certDependenciasOptions().find((d) => d.value === depCodigo)?.label ?? depCodigo;
+
+    this.generandoCert.set(true);
+
+    let personas: PersonaCert[];
+    try {
+      const res = await firstValueFrom(
+        this.midSvc.getCertificacionCumplidos(depCodigo, mes, ano),
+      );
+      personas = extractData<PersonaCert[]>(res) ?? [];
+    } catch {
+      this.generandoCert.set(false);
+      await this.confirmSvc.confirm({
+        title: 'Error',
+        message: 'No se pudo obtener la información del certificado. Verifique los servicios e intente nuevamente.',
+        variant: 'info',
+        cancelLabel: 'Cerrar',
+      });
+      return;
+    }
+
+    this.generandoCert.set(false);
+
+    if (personas.length === 0) {
+      await this.confirmSvc.confirm({
+        title: 'Sin resultados',
+        message: 'No hay cumplidos aprobados para la dependencia, mes y año seleccionados.',
+        variant: 'info',
+        cancelLabel: 'Entendido',
+      });
+      return;
+    }
+
+    const inversion = personas.filter((p) => p.Rubro === 'Inversión');
+    const funcionamiento = personas.filter((p) => p.Rubro !== 'Inversión');
+    const mesNombre = MES_NOMBRES_CERT[mes - 1];
+    const ss = calcMesSeguridadSocial(mes, ano);
+
+    const doc = getDocumento() ?? '';
+    let nombreSupervisor = doc;
+    try {
+      const proveedorRes = await firstValueFrom(this.agoraSvc.getInformacionProveedor(doc));
+      if (proveedorRes?.[0]?.NomProveedor) {
+        nombreSupervisor = proveedorRes[0].NomProveedor;
+      }
+    } catch {
+      console.warn('[BandejaSupervisor] No se pudo obtener nombre del supervisor desde Ágora');
+    }
+
+    const toRow = (p: PersonaCert): CertificacionRow => ({
+      documento: p.NumDocumento,
+      nombre: p.Nombre,
+      contrato: p.NumeroContrato,
+      cdp: p.NumeroCdp,
+      vigencia: p.Vigencia,
+      rubro: p.Rubro,
+    });
+
+    const tabs: TabItem[] = [];
+    this.pdfDocInversion = null;
+    this.pdfDocFuncionamiento = null;
+
+    if (inversion.length > 0) {
+      this.pdfDocInversion = crearCertificacionPDF({
+        rubro: 'Inversión',
+        dependencia: depNombre,
+        mesNombre,
+        ano,
+        mesNombreSS: ss.mesNombre,
+        anoSS: ss.ano,
+        nombreSupervisor,
+        rows: inversion.map(toRow),
+        logoImage: LOGO_UD_ESCUDO,
+      });
+      this.pdfFilenameInversion = buildCertFilename('Inversión');
+      tabs.push({ id: 'inversion', label: 'Inversión', count: inversion.length });
+    }
+
+    if (funcionamiento.length > 0) {
+      this.pdfDocFuncionamiento = crearCertificacionPDF({
+        rubro: 'Funcionamiento',
+        dependencia: depNombre,
+        mesNombre,
+        ano,
+        mesNombreSS: ss.mesNombre,
+        anoSS: ss.ano,
+        nombreSupervisor,
+        rows: funcionamiento.map(toRow),
+        logoImage: LOGO_UD_ESCUDO,
+      });
+      this.pdfFilenameFuncionamiento = buildCertFilename('Funcionamiento');
+      tabs.push({ id: 'funcionamiento', label: 'Funcionamiento', count: funcionamiento.length });
+    }
+
+    this.visorTabs.set(tabs);
+    this.visorTab.set(tabs[0].id);
+
+    const promises: Promise<void>[] = [];
+    if (this.pdfDocInversion) {
+      promises.push(
+        (this.pdfDocInversion.getDataUrl() as Promise<string>).then((url: string) => {
+          this.pdfDataUrlInversion.set(this.sanitizer.bypassSecurityTrustResourceUrl(url));
+        }),
+      );
+    }
+    if (this.pdfDocFuncionamiento) {
+      promises.push(
+        (this.pdfDocFuncionamiento.getDataUrl() as Promise<string>).then((url: string) => {
+          this.pdfDataUrlFuncionamiento.set(this.sanitizer.bypassSecurityTrustResourceUrl(url));
+        }),
+      );
+    }
+
+    await Promise.all(promises);
+    this.visorAbierto.set(true);
+  }
+
+  descargarPDFs(): void {
+    if (this.pdfDocInversion) {
+      this.pdfDocInversion.download(this.pdfFilenameInversion);
+    }
+    if (this.pdfDocFuncionamiento) {
+      this.pdfDocFuncionamiento.download(this.pdfFilenameFuncionamiento);
+    }
+  }
+
+  cerrarVisor(): void {
+    this.visorAbierto.set(false);
+    this.pdfDataUrlInversion.set('');
+    this.pdfDataUrlFuncionamiento.set('');
+    this.pdfDocInversion = null;
+    this.pdfDocFuncionamiento = null;
+  }
+
+  // ── Data loading ─────────────────────────────────────────────────────────────
   private cargarSolicitudes(): void {
     const doc = getDocumento();
     if (!doc) {

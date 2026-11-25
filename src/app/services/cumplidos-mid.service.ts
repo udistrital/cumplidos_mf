@@ -105,4 +105,10 @@ export class CumplidosMidService {
   getDownloadDocumentos(pagoMensualId: number) {
     return this.http.get<unknown>(`${this.base}/download_documents/${pagoMensualId}`);
   }
+
+  getCertificacionCumplidos(dependencia: string, mes: number, ano: number) {
+    return this.http.get<unknown>(
+      `${this.base}/solicitudes_ordenador_contratistas/certificaciones/${dependencia}/${mes}/${ano}`,
+    );
+  }
 }
