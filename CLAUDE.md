@@ -22,14 +22,15 @@ de semanas del calendario.
 
 ---
 
-## Estado al 22 de noviembre de 2026
+## Estado al 25 de noviembre de 2026
 
-Scaffold completo y dos pantallas conectadas al backend real:
+Scaffold completo y pantallas conectadas al backend real:
 
 | Pantalla | Ruta | Estado |
 |---|---|---|
 | Lista de contratos | `gestion-contratista/contratos` | Compilada; muestra empty state por bloqueo en financiera_jbpm (ver abajo) |
-| Detalle de soporte | `gestion-contratista/detalle-soporte/:pagoMensualId` | Conectada al CRUD y al MID; documentos y soportes funcionales (fix Documento==0 aplicado) |
+| Detalle de soporte | `gestion-contratista/detalle-soporte/:pagoMensualId` | Conectada al CRUD y al MID; documentos y soportes funcionales |
+| Informe de gestión | `gestion-contratista/informe/:pagoMensualId` | Conectado al CRUD y al MID; guardado, clonado, certificado PDF y subida como soporte funcionales |
 
 ---
 
@@ -242,14 +243,89 @@ Cuando el CRUD no encuentra registros devuelve `{"Data":[{}]}`, que deserializa 
 un slice de un elemento con todos los campos en valor cero.
 
 - **Corregido** en `helpers/contratistas.go` (guard `Documento==0` para soportes).
-- **Riesgo medio** en `helpers/informe.go` (~líneas 243 y 281): después de
-  `LimpiezaRespuestaRefactor` se usa `strconv.Itoa(actEsp.Id)` para construir una
-  URL, o `informe[0].PagoMensualId.Id` como FK. Si la respuesta es `[{}]`, el Id
-  vale `0`, la llamada al endpoint `/actividadespecifica/0` puede devolver un
-  objeto de error, y el intento de deserializarlo en el tipo esperado produce
-  `json: cannot unmarshal object` → 502. **No está bloqueando ahora** porque la
-  pantalla del informe de gestión no está conectada. Corregir con el mismo patrón
-  (`if Id == 0 { continue }`) cuando se integre esa pantalla.
+- **Riesgo latente** en `helpers/informe.go` (~líneas 243 y 281): si `informe[0].Id == 0`
+  la consulta a `/actividad_especifica/?query=InformeId:0` devolvería actividades de otro
+  informe o una respuesta vacía. En la práctica el endpoint `GET /informe/ultimo_informe/`
+  incluye un guard explícito `if len([0]) != 0` antes de procesar, así que no llega a
+  ese punto. Monitorear si aparecen errores 502 desde la pantalla del informe.
+
+---
+
+## Comportamiento del CRUD: informe y actividades
+
+### POST /pago_mensual — no devuelve el Id
+
+`AddPagoMensualAuditoria` crea el pago y devuelve `Data: "OK"` sin el objeto creado.
+Para obtener el Id real hay que consultar inmediatamente después con los datos exactos:
+```
+GET /pago_mensual/?query=NumeroContrato:X,VigenciaContrato:Y,DocumentoPersonaId:Z,Mes:M,Ano:A
+  &sortby=Id&order=desc&limit=1
+```
+**Nunca usar `Date.now()` como Id provisional** — `verSoporte(id)` navega inmediatamente
+con ese número y el backend no encontrará el pago.
+
+### POST /informe — transacción completa con rollback total
+
+`AddInformeCompleto` envuelve todo (informe + actividades + actividades realizadas) en una
+sola transacción. Si cualquier INSERT falla, el informe padre también se revierte. El pago
+no queda con informe huérfano. Consecuencia: si se envían IDs de actividades de otro informe
+(`pk;auto` PK conflict), el informe también desaparece y el MF lo sigue tratando como nuevo
+→ ciclo infinito de creaciones fallidas.
+
+**Regla**: en el POST (creación), `actividadesToCrud(acts, true)` omite todos los Ids.
+El CRUD asigna nuevos por secuencia. En el PUT (actualización), `actividadesToCrud(acts, false)`
+incluye los crudIds para actualizar filas existentes e insertar las nuevas (Id=0 → secuencia).
+
+### Clonado desde último informe: strip de crudIds obligatorio
+
+`GET /informe/ultimo_informe/{pago_id}` devuelve el informe **más reciente de cualquier mes**
+del mismo contratista, no el del mes anterior. Los crudIds de sus actividades pertenecen a ese
+informe — si se reutilizan en un POST nuevo causan PK conflict.
+`aplicarInforme(informe, esClonado=true)` elimina todos los crudIds antes de poblar el signal.
+
+### Tras un POST exitoso: recargar para obtener crudIds
+
+El CRUD no devuelve los IDs asignados a las actividades en la respuesta del POST (el struct
+no se actualiza con `LastInsertId`). Sin recargar, el primer PUT enviaría actividades sin Id
+→ el CRUD las trataría como nuevas → duplicación. Después de `informeId.set(X)`:
+```typescript
+const informeRes = await this.midSvc.getInforme(pagoMensualId).pipe(catchError(…)).toPromise();
+this.actividades.set(crudToActividades(informeCargado.ActividadesEspecificas));
+```
+
+### UpdateInformeCompletoById — lógica por actividad
+
+Para cada actividad en el body del PUT:
+- `o.Read({Id: crudId})` existe → `o.Update` (actualiza)
+- `o.Read({Id: 0})` falla + `activo=true` → `o.Insert` (inserta nueva con Id por secuencia)
+- `o.Read({Id: crudId})` existe + `activo=false` → `o.Update` con activo=false (soft-delete)
+
+### Orden de actividades — sin columna de orden
+
+`actividad_especifica` solo tiene: `id, actividad_especifica, avance, fecha_creacion,
+fecha_modificacion, activo, informe_id`. El MID ordena por `fecha_creacion asc` al leer.
+El orden que el contratista define en pantalla **no se persiste** — solo afecta al PDF generado
+en esa sesión. Añadir columna `orden integer` requiere cambio de esquema → propuesta para reunión.
+
+### Gestor documental — dos campos de nombre distintos
+
+`uploadDocument` recibe `{nombre, metadatos: {NombreArchivo, …}}`.
+El campo `nombre` es el que aparece en la **lista de documentos del detalle-soporte**.
+El campo `NombreArchivo` dentro de metadatos es solo metadata interna.
+Ambos deben usar el nombre legible:
+`Informe Gestión y Certificado de Cumplimiento_{contrato}_{mes}_{año}`.
+
+### TITAN: HTTP 400 ≠ fallo del servicio
+
+Cuando no existe preliquidación para un pago, TITAN responde 400 (no 404 ni 5xx).
+Distinguir en el `catchError`:
+```typescript
+catchError((err: HttpErrorResponse) => {
+  if (err.status === 400) this.preliqSinDatos.set(true);  // sin datos, servicio OK
+  return of(null);  // cualquier error → preliquidacion=null
+})
+```
+Mostrar mensajes distintos según `preliqSinDatos()`.
 
 ---
 
@@ -316,6 +392,15 @@ cd ~/go/src/github.com/udistrital/cumplidos_mid && source .env && go run main.go
 # Terminal 3 — MF
 cd ~/go/src/github.com/udistrital/cumplidos_mf && npm start
 ```
+
+---
+
+## Propuestas para reunión con la oficina
+
+| Propuesta | Detalle |
+|---|---|
+| `orden integer` en `actividad_especifica` y `actividad_realizada` | Sin esta columna el orden que el contratista define en pantalla no persiste. El MID ordena por `fecha_creacion asc`. Necesita migración de esquema en pgtst y producción. |
+| Reenvío sin corrección tras rechazo | El legacy solo verifica `if (self.documentos)`. El contratista puede reenviar sin modificar nada. Mejora: exigir al menos un documento nuevo para reenviar desde estado RS/RO. |
 
 ---
 
