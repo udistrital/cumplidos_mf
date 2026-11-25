@@ -394,9 +394,20 @@ export class SolicitudesComponent implements OnInit {
         DocumentoEjecutor: doc,
       };
 
-      const res = await firstValueFrom(this.crudSvc.crearPagoMensual(body));
-      const created = extractData<PagoMensualRaw>(res) as PagoMensualRaw | null;
-      const newId = created?.Id ?? Date.now();
+      await firstValueFrom(this.crudSvc.crearPagoMensual(body));
+
+      // POST /pago_mensual devuelve Data:"OK" sin el Id — consultarlo con los datos exactos.
+      const pagoRes = await firstValueFrom(
+        this.crudSvc.getPagosMensualesByQuery(
+          `NumeroContrato:${this.numeroContrato},VigenciaContrato:${this.vigencia},DocumentoPersonaId:${doc},Mes:${mes},Ano:${ano}`,
+          'Id', 'desc', 1,
+        ),
+      );
+      const newId = extractData<PagoMensualRaw[]>(pagoRes)?.[0]?.Id;
+      if (!newId) {
+        this.formError.set('El pago se creó pero no se pudo leer su identificador. Recarga la página.');
+        return;
+      }
 
       const nueva: SolicitudItem = {
         pagoMensualId: newId,

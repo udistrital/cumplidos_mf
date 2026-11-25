@@ -59,4 +59,22 @@ export class CumplidosMidService {
       `${this.base}/validacion_periodo_carga_cumplido/${dependencia}/${anio}/${mes}`,
     );
   }
+
+  getInformacionInforme(pagoMensualId: number) {
+    return this.http.get<unknown>(`${this.base}/informacion_informe/${pagoMensualId}`);
+  }
+
+  getInformacionInformePreliquidacion(pagoMensualId: number) {
+    return this.http.get<unknown>(
+      `${this.base}/informacion_informe/preliquidacion/${pagoMensualId}`,
+    );
+  }
+
+  getInforme(pagoMensualId: number) {
+    return this.http.get<unknown>(`${this.base}/informe/${pagoMensualId}`);
+  }
+
+  getUltimoInforme(pagoMensualId: number) {
+    return this.http.get<unknown>(`${this.base}/informe/ultimo_informe/${pagoMensualId}`);
+  }
 }

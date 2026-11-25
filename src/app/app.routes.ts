@@ -43,6 +43,15 @@ export const routes: Routes = [
     data: { roles: ['CONTRATISTA'] },
   },
   {
+    path: 'gestion-contratista/informe/:pagoMensualId',
+    loadComponent: () =>
+      import('./gestion-contratista/informe/informe-contratista.component').then(
+        (m) => m.InformeContratistaComponent,
+      ),
+    canActivate: [roleGuard],
+    data: { roles: ['CONTRATISTA'] },
+  },
+  {
     path: 'gestion-supervisor/bandeja',
     loadComponent: () =>
       import('./gestion-supervisor/bandeja/bandeja-supervisor.component').then(

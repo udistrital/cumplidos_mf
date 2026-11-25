@@ -1,0 +1,668 @@
+<!-- informe-contratista.component.html
+     Ruta: /gestion-contratista/informe/:pagoMensualId
+     Modos: editable (CD/RS) · solo lectura (PRS/AS/AP/RO) -->
+
+<div class="min-h-screen bg-gray-50">
+
+  <!-- Skeleton -->
+  @if (cargando()) {
+    <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 animate-pulse" aria-busy="true">
+      <div class="rounded-xl border border-gray-100 bg-white p-5 mb-5 shadow-sm space-y-2">
+        <div class="h-3 w-24 rounded bg-gray-200"></div>
+        <div class="h-4 rounded bg-gray-200 w-full"></div>
+        <div class="h-4 rounded bg-gray-200 w-4/5"></div>
+      </div>
+      <div class="h-10 rounded-lg bg-gray-200 mb-4"></div>
+      <div class="grid grid-cols-2 gap-3 mb-5">
+        <div class="h-10 rounded-lg bg-gray-200"></div>
+        <div class="h-10 rounded-lg bg-gray-200"></div>
+      </div>
+    </div>
+  }
+
+  <!-- Error de carga -->
+  @else if (errorCarga()) {
+    <div class="flex flex-col items-center justify-center py-20 px-4 text-center">
+      <p class="text-sm text-red-600 mb-4">{{ errorCarga() }}</p>
+      <button [class]="backBtnCls" (click)="volver()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12L6 8l4-4"/></svg>
+        Volver al soporte
+      </button>
+    </div>
+  }
+
+  <!-- Contenido principal -->
+  @else {
+    <main [class]="mainCls">
+
+      <!-- Volver -->
+      <div class="mb-4">
+        <button [class]="backBtnCls" (click)="volver()" [disabled]="guardando()" aria-label="Volver a la pantalla de soporte">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12L6 8l4-4"/></svg>
+          Volver al soporte
+        </button>
+      </div>
+
+      <!-- Título -->
+      <h1 class="text-xl font-bold text-gray-900 mb-5">
+        Informe de gestión y certificado de cumplimiento
+        @if (pago()) {
+          <span class="font-normal text-gray-500 text-base ml-1">— {{ mesNombre() }} {{ pago()!.Ano }}</span>
+        }
+      </h1>
+
+      <!-- Tarjeta de contexto (siempre solo lectura) -->
+      @if (infoContrato()) {
+        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm mb-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Objeto del contrato</p>
+              <p class="text-sm text-gray-700 leading-relaxed">{{ infoContrato()!.Objeto }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Actividades contratadas</p>
+              <p class="text-sm text-gray-500 leading-relaxed">{{ infoContrato()!.ActividadesEspecificas }}</p>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- Banners de estado -->
+      @if (estadoCodigo() === 'RS') {
+        <div [class]="rsPanelCls" role="alert">
+          <div class="flex items-start gap-3">
+            <svg class="shrink-0 mt-0.5" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#930E10" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9.15 3.5L2 16.5h16L10.85 3.5a1 1 0 00-1.7 0z"/><line x1="10" y1="8.5" x2="10" y2="12.5"/><circle cx="10" cy="15" r="0.5" fill="#930E10"/>
+            </svg>
+            <div>
+              <p class="text-sm font-semibold text-[#5e0a0b] mb-1">Cumplido rechazado por supervisor</p>
+              <p class="text-sm text-[#5e0a0b]">Puede corregir el informe y volver al soporte para reenviar a revisión.</p>
+            </div>
+          </div>
+        </div>
+      }
+      @if (estadoCodigo() === 'AS') {
+        <div [class]="infoPanelCls" role="status">
+          <svg class="shrink-0 mt-0.5" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#9CA3AF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="10" cy="10" r="8"/><polyline points="6.5,10 9,12.5 13.5,7.5"/>
+          </svg>
+          <p class="text-sm text-gray-600">Aprobado por supervisor. Pendiente de aprobación del ordenador del gasto.</p>
+        </div>
+      }
+      @if (estadoCodigo() === 'AP') {
+        <div [class]="successPanelCls" role="status">
+          <svg class="shrink-0 mt-0.5" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#218B22" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="10" cy="10" r="8"/><polyline points="6.5,10 9,12.5 13.5,7.5"/>
+          </svg>
+          <p class="text-sm font-medium text-[#218B22]">Cumplido aprobado y procesado para pago.</p>
+        </div>
+      }
+      @if (estadoCodigo() === 'RO') {
+        <div [class]="roPanelCls" role="status">
+          <div class="flex items-start gap-3">
+            <svg class="shrink-0 mt-0.5" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#6B7280" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10" cy="10" r="8"/><circle cx="10" cy="7" r="0.5" fill="#6B7280"/><line x1="10" y1="10" x2="10" y2="14"/>
+            </svg>
+            <div>
+              <p class="text-sm font-semibold text-gray-700 mb-1">Rechazado por el ordenador del gasto</p>
+              <p class="text-sm text-gray-600">Estado terminal — contacte a su supervisor para conocer los pasos a seguir.</p>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <!-- MODO EDITABLE (CD / RS)                                           -->
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      @if (esEditable()) {
+
+        <!-- Autoguardado + preliquidación -->
+        <div class="mb-4 flex items-center justify-between gap-2 text-xs text-gray-400">
+          <button type="button" [class]="ghostBtnCls + ' !text-xs !py-1.5 !px-3'" (click)="abrirPreliqModal()">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="3" width="12" height="10" rx="1"/><line x1="5" y1="7" x2="11" y2="7"/><line x1="5" y1="10" x2="9" y2="10"/>
+            </svg>
+            Preliquidación
+          </button>
+          <div class="flex items-center gap-2">
+            <span>Guardado automático cada 7 min</span>
+            @if (guardadoOk()) {
+              <span class="flex items-center gap-1 text-green-600" role="status">
+                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8.5 2 5.5"/></svg>
+                Guardado
+              </span>
+            }
+            @if (guardadoError()) {
+              <span class="text-red-600">{{ guardadoError() }}</span>
+            }
+          </div>
+        </div>
+
+        <!-- Cabecera del formulario: Proceso + Período -->
+        <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_minmax(0,12rem)] gap-4 mb-6">
+          <div>
+            <label for="select-proceso" [class]="labelCls">Proceso institucional</label>
+            <app-single-select
+              id="select-proceso"
+              [options]="procesosOptions"
+              [value]="proceso()"
+              placeholder="Seleccionar proceso..."
+              (valueChange)="proceso.set($event)"
+            />
+          </div>
+          <div>
+            <label for="fecha-inicio" [class]="labelCls">Período inicio</label>
+            <input
+              id="fecha-inicio"
+              type="date"
+              [class]="inputCls"
+              [value]="periodoInicio()"
+              [min]="fechaMinPeriodo()"
+              [max]="fechaMaxPeriodo()"
+              (change)="periodoInicio.set($any($event.target).value)"
+            />
+          </div>
+          <div>
+            <label for="fecha-fin" [class]="labelCls">Período fin</label>
+            <input
+              id="fecha-fin"
+              type="date"
+              [class]="inputCls"
+              [value]="periodoFin()"
+              [min]="fechaMinPeriodo()"
+              [max]="fechaMaxPeriodo()"
+              (change)="periodoFin.set($any($event.target).value)"
+            />
+          </div>
+        </div>
+
+        <!-- Acordeón de actividades -->
+        @if (actividadesActivas().length > 0) {
+          <ul class="space-y-3 mb-4" aria-label="Actividades específicas del informe">
+            @for (entry of actividadesActivas(); track entry.origIdx) {
+              <li
+                [class]="entry.item.expandida ? actividadItemExpandidaCls : actividadItemCls"
+                [style.border-left-width.px]="entry.item.expandida ? 5 : null"
+                [style.border-left-color]="entry.item.expandida ? '#731514' : null"
+              >
+                <!-- Fila del acordeón -->
+                <div
+                  class="flex items-center gap-2 px-3 py-3 hover:bg-[#731514]/5 cursor-pointer select-none"
+                  role="button"
+                  [attr.aria-expanded]="entry.item.expandida"
+                  [attr.aria-label]="'Actividad ' + entry.displayN + ': ' + (entry.item.actividadEspecifica || 'Sin título')"
+                  tabindex="0"
+                  (click)="toggleExpand(entry.origIdx)"
+                  (keydown.enter)="toggleExpand(entry.origIdx)"
+                  (keydown.space)="$event.preventDefault(); toggleExpand(entry.origIdx)"
+                >
+                  <!-- Reordenar ↑/↓ -->
+                  <div class="flex flex-col gap-0.5 shrink-0" (click)="$event.stopPropagation()">
+                    <button type="button" [class]="iconBtnCls" [disabled]="$first" (click)="moverArriba(entry.origIdx)" aria-label="Mover actividad arriba">
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2,7 5,3 8,7"/></svg>
+                    </button>
+                    <button type="button" [class]="iconBtnCls" [disabled]="$last" (click)="moverAbajo(entry.origIdx)" aria-label="Mover actividad abajo">
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2,3 5,7 8,3"/></svg>
+                    </button>
+                  </div>
+
+                  <div class="flex-1 min-w-0">
+                    <p class="text-sm text-gray-700 truncate leading-snug">
+                      {{ entry.item.actividadEspecifica || 'Actividad sin título' }}
+                    </p>
+                  </div>
+
+                  <span class="shrink-0 text-xs font-semibold tabular-nums text-gray-500 bg-gray-100 rounded-full px-2 py-0.5 ml-1" [attr.aria-label]="'Avance ' + entry.item.avance + '%'">
+                    {{ entry.item.avance }}%
+                  </span>
+
+                  <svg class="shrink-0 text-gray-400 transition-transform duration-150" [class.rotate-180]="entry.item.expandida" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 6l4 4 4-4"/>
+                  </svg>
+
+                  <button type="button" [class]="deleteBtnCls" (click)="$event.stopPropagation(); eliminarActividad(entry.origIdx)" [attr.aria-label]="'Eliminar actividad ' + entry.displayN">
+                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="2" y1="2" x2="10" y2="10"/><line x1="10" y1="2" x2="2" y2="10"/></svg>
+                  </button>
+                </div>
+
+                <!-- Cuerpo expandido -->
+                @if (entry.item.expandida) {
+                  <div class="px-4 pt-4 pb-5 border-t border-gray-100 bg-gray-50/40 space-y-4">
+
+                    <!-- Actividad + Avance -->
+                    <div class="grid grid-cols-1 sm:grid-cols-[1fr_7rem] gap-3">
+                      <div>
+                        <label [class]="labelCls" [attr.for]="'act-texto-' + entry.origIdx">Actividad específica</label>
+                        <input
+                          [id]="'act-texto-' + entry.origIdx"
+                          type="text"
+                          maxlength="1000"
+                          [class]="inputCls"
+                          [value]="entry.item.actividadEspecifica"
+                          (input)="onActividadEspecificaInput(entry.origIdx, $event)"
+                          placeholder="Describa la actividad general..."
+                        />
+                      </div>
+                      <div>
+                        <label [class]="labelCls" [attr.for]="'act-avance-' + entry.origIdx">Avance (%)</label>
+                        <input
+                          [id]="'act-avance-' + entry.origIdx"
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="1"
+                          [class]="inputCls"
+                          [value]="entry.item.avance"
+                          (input)="onAvanceInput(entry.origIdx, $event)"
+                          aria-label="Porcentaje de avance (entero)"
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Actividades realizadas -->
+                    @if (getActiveRealizadas(entry.origIdx).length > 0) {
+                      <div class="space-y-3">
+                        <div class="flex items-center gap-1.5 mb-3">
+                          <span class="inline-block w-[3px] h-3.5 rounded-full bg-[#731514]" aria-hidden="true"></span>
+                          <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">Actividades realizadas</p>
+                        </div>
+                        @for (arEntry of getActiveRealizadas(entry.origIdx); track arEntry.origArIdx; let arDispIdx = $index) {
+                          <div class="rounded-lg border border-gray-200 bg-white px-3 py-3 flex items-start gap-2">
+                            <!-- Reordenar -->
+                            <div class="flex flex-col gap-0.5 shrink-0 mt-1">
+                              <button type="button" [class]="iconBtnCls" [disabled]="$first" (click)="moverArribaRealizada(entry.origIdx, arEntry.origArIdx)" aria-label="Mover actividad realizada arriba">
+                                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2,7 5,3 8,7"/></svg>
+                              </button>
+                              <button type="button" [class]="iconBtnCls" [disabled]="$last" (click)="moverAbajoRealizada(entry.origIdx, arEntry.origArIdx)" aria-label="Mover actividad realizada abajo">
+                                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2,3 5,7 8,3"/></svg>
+                              </button>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+                                <div>
+                                  <label [class]="labelCls" [attr.for]="'ar-actividad-' + entry.origIdx + '-' + arEntry.origArIdx">Actividad realizada</label>
+                                  <textarea
+                                    [appAutoGrow]="arEntry.ar.actividad"
+                                    [id]="'ar-actividad-' + entry.origIdx + '-' + arEntry.origArIdx"
+                                    rows="1"
+                                    maxlength="1000"
+                                    [class]="textareaCls"
+                                    [value]="arEntry.ar.actividad"
+                                    (input)="onActividadRealizadaInput(entry.origIdx, arEntry.origArIdx, 'actividad', $event)"
+                                    placeholder="¿Qué hizo?"
+                                  ></textarea>
+                                </div>
+                                <div>
+                                  <label [class]="labelCls" [attr.for]="'ar-producto-' + entry.origIdx + '-' + arEntry.origArIdx">Producto asociado</label>
+                                  <textarea
+                                    [appAutoGrow]="arEntry.ar.productoAsociado"
+                                    [id]="'ar-producto-' + entry.origIdx + '-' + arEntry.origArIdx"
+                                    rows="1"
+                                    maxlength="250"
+                                    [class]="textareaCls"
+                                    [value]="arEntry.ar.productoAsociado"
+                                    (input)="onActividadRealizadaInput(entry.origIdx, arEntry.origArIdx, 'productoAsociado', $event)"
+                                    placeholder="¿Qué entregó?"
+                                  ></textarea>
+                                </div>
+                              </div>
+                              <!-- Evidencias -->
+                              <div class="mb-1">
+                                <p [class]="labelCls">Evidencias</p>
+                                @if (arEntry.ar.evidencias.length > 0) {
+                                  <div class="space-y-1.5 mb-2">
+                                    @for (ev of arEntry.ar.evidencias; track $index; let evI = $index) {
+                                      <div class="flex items-start gap-2">
+                                        <div [class]="evidToggleContainerCls">
+                                          <button type="button" [class]="ev.tipo === 'texto' ? evidToggleActivoTextoCls : evidToggleInactivoCls" (click)="onEvidenciaTipo(entry.origIdx, arEntry.origArIdx, evI, 'texto')" aria-label="Tipo texto plano">Texto</button>
+                                          <button type="button" [class]="ev.tipo === 'enlace' ? evidToggleActivoEnlaceCls : evidToggleInactivoCls" (click)="onEvidenciaTipo(entry.origIdx, arEntry.origArIdx, evI, 'enlace')" aria-label="Tipo enlace">Enlace</button>
+                                        </div>
+                                        <textarea
+                                          [appAutoGrow]="ev.valor"
+                                          rows="1"
+                                          maxlength="1000"
+                                          [class]="textareaCls"
+                                          [value]="ev.valor"
+                                          [placeholder]="ev.tipo === 'enlace' ? 'https://...' : 'Descripción de la evidencia'"
+                                          (input)="onEvidenciaValor(entry.origIdx, arEntry.origArIdx, evI, $event)"
+                                        ></textarea>
+                                        <button type="button" [class]="deleteBtnCls" (click)="eliminarEvidencia(entry.origIdx, arEntry.origArIdx, evI)" [attr.aria-label]="'Eliminar evidencia ' + (evI + 1)">
+                                          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="2" y1="2" x2="10" y2="10"/><line x1="10" y1="2" x2="2" y2="10"/></svg>
+                                        </button>
+                                      </div>
+                                    }
+                                  </div>
+                                }
+                                <button type="button" [class]="addBtnCls" (click)="agregarEvidencia(entry.origIdx, arEntry.origArIdx)">
+                                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg>
+                                  Agregar evidencia
+                                </button>
+                              </div>
+                              <div class="flex justify-end mt-2">
+                                <button type="button" class="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors duration-150" (click)="eliminarActividadRealizada(entry.origIdx, arEntry.origArIdx)" [attr.aria-label]="'Eliminar actividad realizada ' + (arDispIdx + 1)">
+                                  <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="2" y1="2" x2="10" y2="10"/><line x1="10" y1="2" x2="2" y2="10"/></svg>
+                                  Eliminar
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    }
+
+                    <button type="button" [class]="addBtnCls" (click)="agregarActividadRealizada(entry.origIdx)">
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg>
+                      Agregar actividad realizada
+                    </button>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+
+        <!-- + Agregar actividad específica -->
+        <div class="mb-8">
+          <button type="button" [class]="addBtnCls" (click)="agregarActividad()">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg>
+            Agregar actividad específica
+          </button>
+        </div>
+
+      }
+
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      <!-- MODO SOLO LECTURA (PRS / AS / AP / RO)                            -->
+      <!-- ══════════════════════════════════════════════════════════════════ -->
+      @else {
+
+        <!-- Preliquidación (accesible también en solo lectura) -->
+        <div class="mb-5 flex justify-end">
+          <button type="button" [class]="ghostBtnCls + ' !text-xs !py-1.5 !px-3'" (click)="abrirPreliqModal()">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="3" width="12" height="10" rx="1"/><line x1="5" y1="7" x2="11" y2="7"/><line x1="5" y1="10" x2="9" y2="10"/>
+            </svg>
+            Preliquidación
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-y-4 gap-x-6 mb-6">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Proceso</p>
+            <p class="text-sm text-gray-700">{{ proceso() || '—' }}</p>
+          </div>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Período inicio</p>
+            <p class="text-sm text-gray-700 tabular-nums">{{ periodoInicio() || '—' }}</p>
+          </div>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Período fin</p>
+            <p class="text-sm text-gray-700 tabular-nums">{{ periodoFin() || '—' }}</p>
+          </div>
+        </div>
+
+        @if (actividades().length > 0) {
+          <ul class="space-y-3 mb-8" aria-label="Actividades específicas del informe">
+            @for (act of actividades(); track $index; let i = $index) {
+              <li [class]="act.expandida ? actividadItemROExpandidaCls : actividadItemROCls">
+                <div
+                  class="flex items-center gap-3 px-4 py-3 cursor-pointer select-none hover:bg-gray-50"
+                  role="button"
+                  [attr.aria-expanded]="act.expandida"
+                  [attr.aria-label]="'Actividad ' + (i + 1) + ': ' + act.actividadEspecifica"
+                  tabindex="0"
+                  (click)="toggleExpand(i)"
+                  (keydown.enter)="toggleExpand(i)"
+                  (keydown.space)="$event.preventDefault(); toggleExpand(i)"
+                >
+                  <div class="flex-1 min-w-0">
+                    <p class="text-sm font-medium text-gray-700 truncate leading-snug">{{ act.actividadEspecifica || '—' }}</p>
+                  </div>
+                  <span class="shrink-0 text-xs font-semibold tabular-nums text-gray-500 bg-gray-100 rounded-full px-2 py-0.5">{{ act.avance }}%</span>
+                  <svg class="shrink-0 text-gray-400 transition-transform duration-150" [class.rotate-180]="act.expandida" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 6l4 4 4-4"/>
+                  </svg>
+                </div>
+
+                @if (act.expandida) {
+                  <div class="px-4 pt-4 pb-5 border-t border-gray-100 bg-gray-50/40 space-y-4">
+                    @if (act.actividadesRealizadas.length > 0) {
+                      @for (ar of act.actividadesRealizadas; track $index) {
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pb-4 border-b border-gray-100 last:border-b-0 last:pb-0">
+                          <div>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Actividad realizada</p>
+                            <p class="text-sm text-gray-700 leading-relaxed">{{ ar.actividad || '—' }}</p>
+                          </div>
+                          <div>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Producto asociado</p>
+                            <p class="text-sm text-gray-700 leading-relaxed">{{ ar.productoAsociado || '—' }}</p>
+                          </div>
+                          <div>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Evidencias</p>
+                            @if (ar.evidencias.length > 0) {
+                              <ul class="space-y-1">
+                                @for (ev of ar.evidencias; track $index) {
+                                  <li class="flex items-start gap-1.5 text-sm text-gray-700 leading-relaxed">
+                                    <span class="mt-1.5 shrink-0 inline-block w-1 h-1 rounded-full bg-gray-400" aria-hidden="true"></span>
+                                    @if (ev.tipo === 'enlace') {
+                                      <a [href]="ev.valor" target="_blank" rel="noopener noreferrer" class="text-[#731514] underline break-all">{{ ev.valor || '—' }}</a>
+                                    } @else {
+                                      <span>{{ ev.valor || '—' }}</span>
+                                    }
+                                  </li>
+                                }
+                              </ul>
+                            } @else {
+                              <p class="text-sm text-gray-400">—</p>
+                            }
+                          </div>
+                        </div>
+                      }
+                    } @else {
+                      <p class="text-sm text-gray-400">Sin actividades realizadas registradas.</p>
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="text-sm text-gray-400 mb-8">Sin actividades registradas en este informe.</p>
+        }
+      }
+
+      <!-- Validación (solo editable) -->
+      @if (esEditable() && !formularioValido()) {
+        <div [class]="errorPanelCls" role="alert" aria-live="polite">
+          <div class="flex items-start gap-3">
+            <svg class="shrink-0 mt-0.5" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#92400e" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9.15 3.5L2 16.5h16L10.85 3.5a1 1 0 00-1.7 0z"/><line x1="10" y1="8.5" x2="10" y2="12.5"/><circle cx="10" cy="15" r="0.5" fill="#92400e"/>
+            </svg>
+            <div>
+              <p class="text-sm font-semibold text-amber-800 mb-2">Para generar el certificado, completa los siguientes campos:</p>
+              <ul class="space-y-1">
+                @for (err of erroresValidacion(); track $index) {
+                  <li class="text-sm text-amber-700 flex items-start gap-1.5">
+                    <span class="mt-1.5 shrink-0 inline-block w-1 h-1 rounded-full bg-amber-400" aria-hidden="true"></span>
+                    {{ err }}
+                  </li>
+                }
+              </ul>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- Error de subida -->
+      @if (subidaError()) {
+        <div [class]="errorPanelCls" role="alert">
+          <p class="text-sm text-red-700">{{ subidaError() }}</p>
+        </div>
+      }
+
+      <!-- Footer -->
+      <div class="border-t border-gray-100 pt-5 pb-6 flex items-center justify-end gap-3">
+        @if (esEditable()) {
+          <button
+            type="button"
+            [class]="ghostBtnCls"
+            [disabled]="guardando()"
+            (click)="guardarInforme()"
+            aria-label="Guardar el borrador del informe"
+          >
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M13 2H5a1 1 0 00-1 1v10a1 1 0 001 1h8a1 1 0 001-1V5l-3-3z"/><path d="M9 2v3a1 1 0 01-1 1H5"/><rect x="5" y="9" width="3.5" height="4"/>
+            </svg>
+            {{ guardando() ? 'Guardando…' : 'Guardar' }}
+          </button>
+        }
+        <button
+          type="button"
+          [class]="primaryBtnCls"
+          [disabled]="cargando() || (esEditable() && !formularioValido())"
+          (click)="generarCertificado()"
+          aria-label="Generar certificado de cumplido en PDF"
+        >
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 2H4a1 1 0 00-1 1v10a1 1 0 001 1h8a1 1 0 001-1V6L9 2z"/><polyline points="9,2 9,6 13,6"/><line x1="5" y1="9" x2="11" y2="9"/><line x1="5" y1="11.5" x2="8.5" y2="11.5"/>
+          </svg>
+          Generar certificado
+        </button>
+      </div>
+
+    </main>
+
+    <!-- Banner de guardado en progreso — fixed en la parte inferior -->
+    @if (guardando()) {
+      <div class="fixed inset-x-0 bottom-0 z-30 bg-[#731514] px-4 py-3 flex items-center justify-center gap-3 shadow-xl" role="status" aria-live="polite">
+        <div class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent shrink-0"></div>
+        <span class="text-sm font-semibold text-white">Guardando informe, no navegue ni cierre esta página…</span>
+      </div>
+    }
+
+    <!-- ── Visor PDF ──────────────────────────────────────────────────────── -->
+    @if (visorAbierto()) {
+      <div class="fixed inset-0 z-50 flex flex-col" role="dialog" aria-modal="true" aria-label="Vista previa del certificado de cumplido">
+        <div class="flex shrink-0 items-center justify-between gap-4 border-b border-gray-200 bg-white px-4 py-3">
+          <span class="text-sm font-semibold text-gray-900">Vista previa — Certificado</span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              [class]="primaryBtnCls"
+              [disabled]="subiendo()"
+              (click)="guardarCertificado()"
+              aria-label="Guardar certificado y volver a soportes"
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4L6 11l-3-3"/></svg>
+              {{ subiendo() ? 'Guardando…' : 'Guardar certificado' }}
+            </button>
+            <button type="button" [class]="ghostBtnCls" (click)="cerrarVisor()" aria-label="Cancelar y cerrar la vista previa">
+              Cancelar
+            </button>
+          </div>
+        </div>
+        @if (subidaError()) {
+          <div class="shrink-0 bg-red-50 border-b border-red-200 px-4 py-2">
+            <p class="text-sm text-red-700">{{ subidaError() }}</p>
+          </div>
+        }
+        <iframe [src]="pdfDataUrl()" class="min-h-0 w-full flex-1 border-0 bg-gray-100" title="Vista previa del certificado de cumplido"></iframe>
+      </div>
+    }
+
+    <!-- ── Modal preliquidación ───────────────────────────────────────────── -->
+    @if (preliqModalAbierto()) {
+      <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" role="dialog" aria-modal="true" aria-label="Preliquidación">
+        <div class="w-full max-w-lg bg-white rounded-xl shadow-xl flex flex-col max-h-[80vh]">
+          <!-- Header -->
+          <div class="flex shrink-0 items-center justify-between gap-3 border-b border-gray-200 px-5 py-4">
+            <div>
+              <h2 class="text-sm font-bold text-gray-900">Preliquidación</h2>
+              @if (pago()) {
+                <p class="text-xs text-gray-500 mt-0.5">Contrato {{ pago()!.NumeroContrato }}/{{ pago()!.VigenciaContrato }} · {{ mesNombre() }} {{ pago()!.Ano }}</p>
+              }
+            </div>
+            <button type="button" class="inline-flex items-center justify-center w-7 h-7 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100" (click)="cerrarPreliqModal()" aria-label="Cerrar">
+              <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="2" y1="2" x2="10" y2="10"/><line x1="10" y1="2" x2="2" y2="10"/></svg>
+            </button>
+          </div>
+          <!-- Body -->
+          <div class="flex-1 overflow-y-auto px-5 py-4">
+            @if (preliqCargando()) {
+              <div class="flex items-center justify-center py-10">
+                <div class="h-5 w-5 animate-spin rounded-full border-2 border-[#731514] border-t-transparent"></div>
+                <span class="ml-2 text-sm text-gray-500">Consultando TITAN...</span>
+              </div>
+            } @else if (!preliquidacion()) {
+              @if (preliqSinDatos()) {
+                <p class="text-sm text-gray-400 py-4 text-center">
+                  No hay preliquidación registrada para este pago en TITAN.
+                </p>
+              } @else {
+                <p class="text-sm text-gray-400 py-4 text-center">
+                  La información de preliquidación no está disponible. El servicio TITAN no respondió.
+                </p>
+              }
+            } @else {
+              <!-- Tabla de conceptos -->
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="border-b border-gray-200">
+                    <th class="text-left text-xs font-semibold text-gray-500 pb-2">Concepto</th>
+                    <th class="text-right text-xs font-semibold text-gray-500 pb-2">Valor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @if (preliqDevengos.length > 0) {
+                    <tr><td colspan="2" class="pt-3 pb-1 text-xs font-semibold uppercase text-gray-400">Devengos</td></tr>
+                    @for (c of preliqDevengos; track $index) {
+                      <tr class="border-b border-gray-100">
+                        <td class="py-1.5 text-gray-700">{{ c.ConceptoNominaId.AliasConcepto }}</td>
+                        <td class="py-1.5 text-right tabular-nums text-gray-700">{{ c.ValorCalculadoConFormato }}</td>
+                      </tr>
+                    }
+                  }
+                  @if (preliqDescuentos.length > 0) {
+                    <tr><td colspan="2" class="pt-3 pb-1 text-xs font-semibold uppercase text-gray-400">Descuentos</td></tr>
+                    @for (c of preliqDescuentos; track $index) {
+                      <tr class="border-b border-gray-100">
+                        <td class="py-1.5 text-gray-700">{{ c.ConceptoNominaId.AliasConcepto }}</td>
+                        <td class="py-1.5 text-right tabular-nums text-gray-700">{{ c.ValorCalculadoConFormato }}</td>
+                      </tr>
+                    }
+                  }
+                  @if (preliqSeguridadSocial.length > 0) {
+                    <tr><td colspan="2" class="pt-3 pb-1 text-xs font-semibold uppercase text-gray-400">Seguridad social</td></tr>
+                    @for (c of preliqSeguridadSocial; track $index) {
+                      <tr class="border-b border-gray-100">
+                        <td class="py-1.5 text-gray-700">{{ c.ConceptoNominaId.AliasConcepto }}</td>
+                        <td class="py-1.5 text-right tabular-nums text-gray-700">{{ c.ValorCalculadoConFormato }}</td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+              <!-- Totales -->
+              <div class="mt-4 pt-3 border-t border-gray-200 space-y-1.5">
+                <div class="flex justify-between text-sm">
+                  <span class="font-semibold text-gray-700">Total devengado</span>
+                  <span class="tabular-nums text-gray-700">{{ preliquidacion()!.TotalDevengadoConFormato }}</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                  <span class="font-semibold text-gray-700">Total descuentos</span>
+                  <span class="tabular-nums text-gray-700">{{ preliquidacion()!.TotalDescuentosConFormato }}</span>
+                </div>
+                <div class="flex justify-between text-sm font-bold text-gray-900 pt-1 border-t border-gray-200">
+                  <span>Total a pagar</span>
+                  <span class="tabular-nums">{{ preliquidacion()!.TotalPagoConFormato }}</span>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+  }
+
+</div>

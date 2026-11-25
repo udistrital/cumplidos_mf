@@ -673,7 +673,9 @@ export class DetalleSoporteComponent implements OnInit {
   }
 
   verInforme(): void {
-    this.router.navigate(['/gestion-contratista/informe', this.pagoMensualId]);
+    this.router.navigate(['/gestion-contratista/informe', this.pagoMensualId], {
+      state: { informeItemId: this.selectedItemData()?.Id ?? null },
+    });
   }
 
   async enviarARevision(): Promise<void> {

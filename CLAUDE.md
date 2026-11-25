@@ -151,6 +151,22 @@ Proceso obligatorio después de construir:
 
 ---
 
+## Comportamiento del CRUD Beego: FKs expandidas vs no expandidas
+
+El ORM Beego expande las FK relacionadas (joins) en las consultas de **listado** (`?query=...`),
+pero NO en la consulta directa por ID (`GET /recurso/{id}` → `ReadById`). Consecuencia práctica:
+
+| Endpoint | FK expandida | Ejemplo |
+|---|---|---|
+| `GET /pago_mensual/?query=Id:X` | Sí — `CodigoAbreviacion` poblado | `"CD"` |
+| `GET /pago_mensual/{id}` | No — solo `Id` numérico, resto en blanco | `CodigoAbreviacion: ""` |
+
+**Regla**: cuando el componente necesite campos de una FK (como `CodigoAbreviacion` del estado),
+usar siempre el endpoint de query, no el de ID directo.
+En el MF: `getPagoMensualExpandido(id)` en vez de `getPagoMensual(id)`.
+
+---
+
 ## Reglas de dominio (NO cambiar sin revisar DIAGNOSTICO_ARQUITECTURA.md)
 
 - Estado: siempre por `CodigoAbreviacion` (`CD`, `PRS`, `AS`, `AP`, `RS`, `RO`), nunca por Id numérico
@@ -214,6 +230,7 @@ Documentar con detalle para facilitar la corrección por la oficina.
 | Componente | Defecto | Descripción técnica | Impacto |
 |---|---|---|---|
 | `helpers/contratistas.go` → `TraerInfoOrdenador` | Panic cuando `contrato_elaborado` devuelve FechaRegistro vacía | `strings.Split(FechaRegistro, "+")` sobre cadena vacía → panic → 502. **Fix** en `local/entorno-pruebas`: guard + fallback a `GetContrato`. | Bandeja del ordenador revienta para contratos sin fecha en el elaborado |
+| `helpers/informacion_informe.go` → `InformacionInforme` / consulta `ciudad` | Consulta accesoria de ciudad bloquea el informe completo | `getJsonTest(UrlcrudCore+"/ciudad/"+id)` panics si el CRUD no responde 200. `err` puede ser `nil` (gateway alcanzable pero devuelve 404) → `logs.Error(nil)` imprime `<nil>` → `panic`. La ciudad es un dato decorativo del certificado, no impide construir el informe. **Fix aplicado** en `local/entorno-pruebas`: (a) URL directa `pruebasapi:8106/v1/` en `.env` (gateway `apioas/core_api/v1/` no registrado, mismo patrón que financiera); (b) guarda de tolerancia: si falla, `logs.Error` + continuar con campo vacío (`ciudadExpedicion=""`). En el PDF: `ciudadExpedicion \|\| '—'`. | Pantalla de informe inutilizable completa por fallo en un campo del certificado |
 | `controllers/solicitudes_ordenador_contratistas.go` → `AprobarMultiplesPagosContratistas` | Cuerpo incorrecto al llamar al CRUD | El handler llama a `helpers.AprobacionPagosContratistas(v)` que hace `sendJson(CRUD+"/tr_aprobacion_masiva_pagos", "POST", &response, pagos_mensuales)` donde `pagos_mensuales` es `[]*models.PagoMensual`. El CRUD espera `models.ArregloPagoMensualAuditoria` (`{Pagos: [...], CargoEjecutor: string, DocumentoEjecutor: string}`). El deserializador del CRUD recibe un array donde espera un objeto → `400 Bad Request` o bien json unmarshal silencioso con campos a cero. El endpoint `/aprobar_pagos` del MID está efectivamente roto. El legacy llama al CRUD directo; nuestro MF también. | La aprobación masiva de la bandeja del ordenador no puede usarse vía MID. Workaround: llamar al CRUD directamente desde el MF. |
 
 ---
@@ -236,25 +253,31 @@ un slice de un elemento con todos los campos en valor cero.
 
 ---
 
-## Bloqueo activo: financiera_jbpm
+## Bloqueos de ambiente resueltos en local/entorno-pruebas
 
-El MID llama a `financiera_jbpm/cdprp/...` usando `getJsonWSO2Test()`, que **no añade
-Authorization**. El MID no reenvía el Bearer del usuario ni usa credencial de servicio.
-Sin autenticación, el gateway rechaza la llamada y cada contrato se descarta.
+Patrón recurrente: el `app.conf` del MID apunta a rutas del gateway WSO2
+(`autenticacion.portaloas.udistrital.edu.co/apioas/...`) que devuelven
+`"No matching resource found"` porque no están registradas en ese gateway.
+La URL directa al servidor de pruebas (`pruebasapi.intranetoas.udistrital.edu.co:PUERTO`)
+funciona sin token.
 
-Verificado (2026-11-18):
-- Gateway `autenticacion.portaloas.udistrital.edu.co/apioas/financiera_jbpm/v1/cdprp/...`
-  → **404 "No matching resource"** con y sin token. El servicio no está registrado con
-  esa ruta en el gateway.
-- Bus WSO2 `busservicios.intranetoas.../services/financiera_pruebas/cdprp/...`
-  → `ORA-00942: table or view does not exist` — la tabla no existe en el schema de pruebas.
-- `financiera_produccion` en el mismo bus da timeout.
-- **Fix local** (rama `cumplidos_mid/local/entorno-pruebas`, NO subir a master): incluye
-  contratos con `NumeroRp=""` en lugar de descartar. Con este fix, `contratos_contratista`
-  devuelve resultados para 1023026828 (305/2025) y 1030672927 (302/2025).
-- **Acción pendiente**: solicitar a la oficina la URL correcta del servicio `financiera_jbpm`
-  (el path `/apioas/financiera_jbpm/v1/` no está en el gateway); o acceso al bus WSO2 en pruebas.
-- **Pasarle el token al MID no resuelve nada** — el MID no lo propaga a las llamadas salientes.
+| Servicio | URL gateway (no funciona) | URL directa (funciona) | Variable en `.env` |
+|---|---|---|---|
+| `financiera_jbpm` | `apioas/financiera_jbpm/v1/` → 404 no matching | `busservicios/.../financiera_produccion` (VPN) | `CUMPLIDOS_MID_JBPM_FINANCIERA_URL` |
+| `core_crud` | `apioas/core_api/v1/` → 404 no matching | `pruebasapi:8106/v1/` (VPN) | `CUMPLIDOS_MID_CORE_URL` |
+| `titan_api_mid` | `apioas/titan_api_mid/v2/` → `Missing Credentials` (exige Bearer) | `api.intranetoas.udistrital.edu.co:8082/v1` (VPN; `/v2/` → 404 en ese host) | `CUMPLIDOS_MID_TITAN_MID_URL` |
+
+Ambos fixes están en `.env` (rama `local/entorno-pruebas`, NO subir a master).
+Pasarle el token del usuario al MID no resuelve nada — el MID no lo propaga a llamadas salientes.
+
+### TITAN — mismo patrón que core_crud (confirmado 2026-11-24)
+
+El gateway devuelve `Missing Credentials` (ruta registrada pero exige Bearer), pero existe URL interna
+que responde sin token: `http://api.intranetoas.udistrital.edu.co:8082/v1` (encontrada en git history de
+`app.conf` como env Kubernetes comentado). `/v2/` en ese host devuelve 404; solo `/v1/` responde.
+Fix aplicado en `.env` (rama `local/entorno-pruebas`, NO subir a master): `CUMPLIDOS_MID_TITAN_MID_URL=http://api.intranetoas.udistrital.edu.co:8082/v1`.
+Nota: el helper `GetPreliquidacion` verifica `response == 201` para éxito. Si en pruebas el endpoint
+devuelve 200 con datos (no 201), la preliquidación seguirá sin cargarse — a verificar con pago real.
 
 ---
 

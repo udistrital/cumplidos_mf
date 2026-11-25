@@ -12,6 +12,13 @@ export class CumplidosCrudService {
     return this.http.get<unknown>(`${this.base}/pago_mensual/${id}`);
   }
 
+  // Igual que getPagoMensual pero usando el endpoint de listado con query,
+  // que sí expande EstadoPagoMensualId con CodigoAbreviacion.
+  // El endpoint directo /pago_mensual/{id} devuelve CodigoAbreviacion vacío.
+  getPagoMensualExpandido(id: number) {
+    return this.http.get<unknown>(`${this.base}/pago_mensual/?query=Id:${id}&limit=1`);
+  }
+
   getEstadoPagoMensual(id: number) {
     return this.http.get<unknown>(`${this.base}/estado_pago_mensual/${id}`);
   }
@@ -79,6 +86,14 @@ export class CumplidosCrudService {
     return this.http.get<unknown>(
       `${this.base}/soporte_pago_mensual?query=Documento:${docId}&limit=1`,
     );
+  }
+
+  crearInforme(body: unknown) {
+    return this.http.post<unknown>(`${this.base}/informe`, body);
+  }
+
+  actualizarInforme(id: number, body: unknown) {
+    return this.http.put<unknown>(`${this.base}/informe/${id}`, body);
   }
 
   getPagosMensualesByQuery(
