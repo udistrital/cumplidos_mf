@@ -87,6 +87,13 @@ export const routes: Routes = [
     canActivate: [roleGuard],
     data: { roles: ['SUPERVISOR', 'ORDENADOR_DEL_GASTO'] },
   },
+  {
+    path: 'historico',
+    loadComponent: () =>
+      import('./historico/historico.component').then((m) => m.HistoricoComponent),
+    canActivate: [roleGuard],
+    data: { roles: ['SUPERVISOR', 'ORDENADOR_DEL_GASTO', 'CONTROL_INTERNO'] },
+  },
   { path: 'no-autorizado', component: NoAutorizadoComponent },
   { path: '**', redirectTo: '' },
 ];

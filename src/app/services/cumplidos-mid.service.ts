@@ -77,4 +77,32 @@ export class CumplidosMidService {
   getUltimoInforme(pagoMensualId: number) {
     return this.http.get<unknown>(`${this.base}/informe/ultimo_informe/${pagoMensualId}`);
   }
+
+  getDependenciasHistorico(documento: string) {
+    return this.http.get<unknown>(`${this.base}/historicos/dependencias/${documento}`);
+  }
+
+  getDependenciasGenerales() {
+    return this.http.get<unknown>(`${this.base}/historicos/dependencias_generales/`);
+  }
+
+  buscarHistorico(body: {
+    dependencias: string;
+    vigencias: string;
+    documentos_persona_id: string;
+    numeros_contratos: string;
+    meses: string;
+    anios: string;
+    estados_pagos: string;
+  }) {
+    return this.http.post<unknown>(`${this.base}/solicitudes_pagos`, body);
+  }
+
+  getCambioEstadoPago(pagoMensualId: number) {
+    return this.http.get<unknown>(`${this.base}/historicos/cambio_estado_pago/${pagoMensualId}`);
+  }
+
+  getDownloadDocumentos(pagoMensualId: number) {
+    return this.http.get<unknown>(`${this.base}/download_documents/${pagoMensualId}`);
+  }
 }

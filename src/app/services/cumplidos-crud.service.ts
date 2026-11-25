@@ -105,4 +105,10 @@ export class CumplidosCrudService {
     const params = new URLSearchParams({ query, sortby, order, limit: String(limit) });
     return this.http.get<unknown>(`${this.base}/pago_mensual/?${params.toString()}`);
   }
+
+  getAllEstadosPagoMensual() {
+    return this.http.get<unknown>(
+      `${this.base}/estado_pago_mensual/?limit=0&sortby=NumeroOrden&order=asc`,
+    );
+  }
 }
