@@ -31,6 +31,7 @@ Scaffold completo y pantallas conectadas al backend real:
 | Lista de contratos | `gestion-contratista/contratos` | Compilada; muestra empty state por bloqueo en financiera_jbpm (ver abajo) |
 | Detalle de soporte | `gestion-contratista/detalle-soporte/:pagoMensualId` | Conectada al CRUD y al MID; documentos y soportes funcionales |
 | Informe de gestión | `gestion-contratista/informe/:pagoMensualId` | Conectado al CRUD y al MID; guardado, clonado, certificado PDF y subida como soporte funcionales |
+| Histórico de cumplidos | `historico` | Conectado al MID; roles: SUPERVISOR, ORDENADOR_DEL_GASTO, CONTROL_INTERNO |
 
 ---
 
