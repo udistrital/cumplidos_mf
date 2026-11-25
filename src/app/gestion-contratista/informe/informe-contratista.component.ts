@@ -667,12 +667,11 @@ export class InformeContratistaComponent implements OnInit {
       // 3. Subir a gestor_documental_mid
       const pago = this.pago()!;
       const info = this.infoContrato();
-      const nombreDoc  = `${pago.VigenciaContrato}${pago.NumeroContrato}${pago.DocumentoPersonaId}${pago.Mes}${pago.Ano}`;
       const nombreArch = this.pdfFilename.replace('.pdf','');
 
       const uploadRes: unknown = await this.gestorDocSvc.uploadDocument([{
         IdTipoDocumento: TIPO_DOCUMENTO_INFORME,
-        nombre:          nombreDoc,
+        nombre:          nombreArch,
         file:            base64,
         metadatos: { NombreArchivo: nombreArch, Tipo: 'Archivo', Observaciones: '' },
         descripcion: 'Informe de Gestión y Certificado de Cumplimiento',

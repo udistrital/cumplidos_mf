@@ -113,8 +113,8 @@ export class SolicitudesComponent implements OnInit {
   private readonly _solicitudes = signal<SolicitudItem[]>([]);
 
   readonly filtroActivo = signal<FiltroTab>('accion');
-  readonly sortColumn = signal<SortCol | null>(null);
-  readonly sortDirection = signal<'asc' | 'desc'>('asc');
+  readonly sortColumn = signal<SortCol | null>('ano');
+  readonly sortDirection = signal<'asc' | 'desc'>('desc');
   readonly colFilterValues = signal<Record<string, string[]>>({});
 
   // Form nueva solicitud
