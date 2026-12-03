@@ -5,7 +5,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { MAIN_WIDE } from '../../shared/layout';
 import { SearchInputComponent } from '../../shared/search-input.component';
@@ -41,6 +43,7 @@ type SortCol = 'numero' | 'vigencia' | 'dependencia';
   selector: 'app-contratos',
   standalone: true,
   imports: [
+    TranslateModule,
     SearchInputComponent,
     EmptyStateComponent,
     DataTableComponent,
@@ -60,6 +63,16 @@ export class ContratosComponent implements OnInit {
     'w-full inline-flex justify-center items-center gap-1.5 rounded-md border border-[#731514] bg-white px-4 py-2.5 text-sm font-semibold text-[#731514] transition-colors duration-150 hover:bg-[#731514]/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#731514]';
   readonly rowNormalCls = 'transition-colors duration-100 hover:bg-[#731514]/5';
 
+  // ── i18n ──────────────────────────────────────────────────────────────────
+  private readonly translate = inject(TranslateService);
+  private readonly translateLang = signal(this.translate.currentLang ?? 'es');
+
+  constructor(private readonly router: Router) {
+    this.translate.onLangChange
+      .pipe(takeUntilDestroyed())
+      .subscribe((e) => this.translateLang.set(e.lang));
+  }
+
   // ── Services ───────────────────────────────────────────────────────────────
   private readonly midSvc = inject(CumplidosMidService);
 
@@ -74,10 +87,11 @@ export class ContratosComponent implements OnInit {
 
   // ── Column definitions — computed so filter options reference loaded data ──
   readonly tableColumns = computed((): TableColumn[] => {
+    this.translateLang();
     return [
       {
         key: 'numero',
-        header: 'N° Contrato',
+        header: this.translate.instant('CONTRATOS.COL_CONTRATO'),
         sortable: true,
         thClass: 'w-36 py-3 pl-5 pr-3 text-center',
         skHdr: 'h-2.5 w-28 animate-pulse rounded bg-gray-200',
@@ -85,7 +99,7 @@ export class ContratosComponent implements OnInit {
       },
       {
         key: 'vigencia',
-        header: 'Vigencia',
+        header: this.translate.instant('CONTRATOS.COL_VIGENCIA'),
         sortable: true,
         filterable: true,
         filterKey: 'Vigencia',
@@ -96,7 +110,7 @@ export class ContratosComponent implements OnInit {
       },
       {
         key: 'rp',
-        header: 'RP',
+        header: this.translate.instant('CONTRATOS.COL_RP'),
         sortable: false,
         thClass:
           'hidden w-24 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500 lg:table-cell',
@@ -105,7 +119,7 @@ export class ContratosComponent implements OnInit {
       },
       {
         key: 'cdp',
-        header: 'CDP',
+        header: this.translate.instant('CONTRATOS.COL_CDP'),
         sortable: false,
         thClass:
           'hidden w-24 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500 lg:table-cell',
@@ -114,7 +128,7 @@ export class ContratosComponent implements OnInit {
       },
       {
         key: 'dependencia',
-        header: 'Dependencia',
+        header: this.translate.instant('CONTRATOS.COL_DEPENDENCIA'),
         sortable: true,
         thClass: 'w-56 px-3 py-3 text-center',
         skHdr: 'h-2.5 flex-1 animate-pulse rounded bg-gray-200',
@@ -122,7 +136,7 @@ export class ContratosComponent implements OnInit {
       },
       {
         key: 'accion',
-        header: 'Acción',
+        header: this.translate.instant('CONTRATOS.COL_ACCION'),
         sortable: false,
         thClass:
           'w-44 py-3 px-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500',
@@ -163,22 +177,24 @@ export class ContratosComponent implements OnInit {
   });
 
   readonly footerText = computed(() => {
+    this.translateLang();
     const n = this.contratosFiltrados().length;
-    let txt = `${n} ${n === 1 ? 'contrato activo' : 'contratos activos'}`;
+    const key = n === 1 ? 'CONTRATOS.FOOTER_UNO' : 'CONTRATOS.FOOTER_VARIOS';
+    let txt = this.translate.instant(key, { count: n });
     if (this.busqueda().trim()) {
-      txt += ` \u2014 filtrando ${this.contratos().length} totales`;
+      txt += ' ' + this.translate.instant('CONTRATOS.FOOTER_FILTRANDO', { total: this.contratos().length });
     }
     return txt;
   });
 
   readonly mobileFooterText = computed(() => {
+    this.translateLang();
     const n = this.contratosFiltrados().length;
-    return `${n} ${n === 1 ? 'contrato activo' : 'contratos activos'}`;
+    const key = n === 1 ? 'CONTRATOS.FOOTER_UNO' : 'CONTRATOS.FOOTER_VARIOS';
+    return this.translate.instant(key, { count: n });
   });
 
   readonly contratoRowClass = (_row: ContratoDisponibilidadRp): string => this.rowNormalCls;
-
-  constructor(private readonly router: Router) {}
 
   ngOnInit(): void {
     const doc = getDocumento();

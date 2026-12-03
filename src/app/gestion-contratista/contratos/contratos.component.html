@@ -7,7 +7,7 @@
         <svg class="mt-0.5 h-5 w-5 shrink-0 text-red-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
           <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z" clip-rule="evenodd"/>
         </svg>
-        <p class="text-sm text-red-700">No se pudo cargar la lista de contratos. Verifique su conexión y recargue la página.</p>
+        <p class="text-sm text-red-700">{{ 'CONTRATOS.ERROR_CARGA' | translate }}</p>
       </div>
     }
 
@@ -17,8 +17,8 @@
       @if (!cargando() && contratos().length > 0) {
         <div class="mb-4">
           <app-search-input
-            placeholder="Buscar por número de contrato o dependencia"
-            ariaLabel="Buscar contratos"
+            [placeholder]="'CONTRATOS.BUSCAR_PLACEHOLDER' | translate"
+            [ariaLabel]="'CONTRATOS.BUSCAR_ARIA' | translate"
             [value]="busqueda()"
             (valueChange)="busqueda.set($event)"
           />
@@ -28,8 +28,8 @@
       <!-- Empty state: sin contratos -->
       @if (!cargando() && contratos().length === 0) {
         <app-empty-state
-          title="Sin contratos activos"
-          description="No se encontraron contratos asociados a su número de documento."
+          [title]="'CONTRATOS.VACIA_TITULO' | translate"
+          [description]="'CONTRATOS.VACIA_DESC' | translate"
           paddingClass="py-20"
         >
           <svg class="h-8 w-8 text-gray-400" viewBox="0 0 24 24" fill="none"
@@ -47,7 +47,7 @@
           [rows]="contratosFiltrados()"
           [loading]="cargando()"
           [skeletonRows]="7"
-          ariaLabel="Contratos activos del contratista"
+          [ariaLabel]="'CONTRATOS.ARIA_TABLA' | translate"
           [sortColumn]="sortColumn()"
           [sortDirection]="sortDirection()"
           [footerText]="footerText()"
@@ -93,7 +93,7 @@
                 type="button"
                 [class]="primaryBtnCls"
                 (click)="solicitarCumplido(contrato)"
-                [attr.aria-label]="'Cargar soportes — Contrato ' + contrato.NumeroContratoSuscrito"
+                [attr.aria-label]="'CONTRATOS.BTN_CARGAR_ARIA' | translate:{ numero: contrato.NumeroContratoSuscrito }"
               >
                 <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
                      stroke="currentColor" stroke-width="2"
@@ -102,7 +102,7 @@
                   <path d="M5 6l3-3 3 3"/>
                   <path d="M3 13h10"/>
                 </svg>
-                Cargar soportes
+                {{ 'CONTRATOS.BTN_CARGAR' | translate }}
               </button>
             </td>
 
@@ -123,15 +123,15 @@
                 <!-- Vigencia / RP / CDP -->
                 <dl class="mt-3 grid grid-cols-3 gap-x-2 gap-y-2.5 border-t border-gray-100 pt-3">
                   <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">Vigencia</dt>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ 'CONTRATOS.COL_VIGENCIA' | translate }}</dt>
                     <dd class="tabular-nums mt-0.5 text-xs text-gray-700">{{ contrato.Vigencia }}</dd>
                   </div>
                   <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">RP</dt>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ 'CONTRATOS.COL_RP' | translate }}</dt>
                     <dd class="tabular-nums mt-0.5 text-xs text-gray-700">{{ contrato.NumeroRp || '—' }}</dd>
                   </div>
                   <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">CDP</dt>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ 'CONTRATOS.COL_CDP' | translate }}</dt>
                     <dd class="tabular-nums mt-0.5 text-xs text-gray-700">{{ contrato.NumeroCdp || '—' }}</dd>
                   </div>
                 </dl>
@@ -145,7 +145,7 @@
                     type="button"
                     [class]="primaryBtnFullCls"
                     (click)="solicitarCumplido(contrato)"
-                    [attr.aria-label]="'Cargar soportes — Contrato ' + contrato.NumeroContratoSuscrito"
+                    [attr.aria-label]="'CONTRATOS.BTN_CARGAR_ARIA' | translate:{ numero: contrato.NumeroContratoSuscrito }"
                   >
                     <svg width="14" height="14" viewBox="0 0 16 16" fill="none"
                          stroke="currentColor" stroke-width="2"
