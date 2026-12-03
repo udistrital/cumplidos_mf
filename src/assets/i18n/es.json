@@ -466,7 +466,22 @@
     "ERROR_BUSQUEDA":          "El servicio no pudo completar la consulta. Verifique los filtros e intente nuevamente.",
     "SIN_DOCUMENTOS":          "No hay documentos disponibles para descargar.",
     "RUBRO_INVERSION":         "Inversión",
-    "RUBRO_FUNCIONAMIENTO":    "Funcionamiento"
+    "RUBRO_FUNCIONAMIENTO":    "Funcionamiento",
+
+    "PANEL_ARIA":              "Detalle del cumplido",
+    "PANEL_SUBTITULO":         "Detalle de solicitud de pago",
+    "PANEL_CC":                "C.C.",
+    "PANEL_CERRAR_ARIA":       "Cerrar panel",
+    "PANEL_HIST_TITULO":       "Histórico de estados",
+    "PANEL_HIST_VACIO":        "Sin registros de cambio de estado.",
+    "PANEL_DOCS_TITULO":       "Documentos de soporte",
+    "PANEL_DOCS_VACIO":        "Sin documentos registrados.",
+    "PANEL_VER_DOC_ARIA":      "Ver documento {{nombre}}",
+    "PANEL_VER":               "Ver",
+    "PANEL_VISOR_ARIA":        "Vista previa del documento",
+    "PANEL_VISOR_TITULO":      "Vista previa",
+    "PANEL_VISOR_CERRAR_ARIA": "Cerrar vista previa",
+    "PANEL_VISOR_CERRAR":      "Cerrar"
   },
 
   "PARAM": {

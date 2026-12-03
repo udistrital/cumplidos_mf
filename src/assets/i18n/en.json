@@ -466,7 +466,22 @@
     "ERROR_BUSQUEDA":          "The service could not complete the query. Check your filters and try again.",
     "SIN_DOCUMENTOS":          "No documents available for download.",
     "RUBRO_INVERSION":         "Investment",
-    "RUBRO_FUNCIONAMIENTO":    "Operating"
+    "RUBRO_FUNCIONAMIENTO":    "Operating",
+
+    "PANEL_ARIA":              "Compliance submission detail",
+    "PANEL_SUBTITULO":         "Payment request detail",
+    "PANEL_CC":                "ID",
+    "PANEL_CERRAR_ARIA":       "Close panel",
+    "PANEL_HIST_TITULO":       "Status history",
+    "PANEL_HIST_VACIO":        "No status change records.",
+    "PANEL_DOCS_TITULO":       "Supporting documents",
+    "PANEL_DOCS_VACIO":        "No documents on record.",
+    "PANEL_VER_DOC_ARIA":      "View document {{nombre}}",
+    "PANEL_VER":               "View",
+    "PANEL_VISOR_ARIA":        "Document preview",
+    "PANEL_VISOR_TITULO":      "Preview",
+    "PANEL_VISOR_CERRAR_ARIA": "Close preview",
+    "PANEL_VISOR_CERRAR":      "Close"
   },
 
   "PARAM": {
@@ -654,9 +669,9 @@
     "COL_DOCUMENTO":           "ID",
     "COL_NOMBRE":              "Name",
     "COL_CONTRATO":            "Contract No.",
-    "COL_VIGENCIA":            "Year",
+    "COL_VIGENCIA":            "Fiscal Year",
     "COL_MES":                 "Month",
-    "COL_ANIO_SOL":            "Req. year",
+    "COL_ANIO_SOL":            "Req. Year",
     "COL_ESTADO":              "Status",
     "COL_ACCIONES":            "Actions",
 
