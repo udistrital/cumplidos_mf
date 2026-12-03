@@ -1,6 +1,8 @@
 export const environment = {
   production: true,
-  // Producción: URLs a definir cuando se registre en el Root. No usadas todavía.
+  // deployUrl: URL de despliegue del MF (ej. https://pruebas.udistrital.edu.co/cumplidos-mf/).
+  // Debe terminar en /. A definir cuando se registre en el Root.
+  deployUrl: '',
   CUMPLIDOS_MID_URL: '',
   CUMPLIDOS_CRUD_URL: '',
   DOCUMENTO_CRUD_URL: 'https://autenticacion.portaloas.udistrital.edu.co/apioas/documento_crud/v2',
