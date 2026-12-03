@@ -11,6 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { TranslateModule } from '@ngx-translate/core';
 import { ColumnFilterComponent } from './column-filter.component';
 import { SORT_PRIORITY } from './estado.constants';
 
@@ -125,14 +126,14 @@ export class TableCardDirective {
 @Component({
   selector: 'app-data-table',
   standalone: true,
-  imports: [NgTemplateOutlet, ColumnFilterComponent],
+  imports: [NgTemplateOutlet, TranslateModule, ColumnFilterComponent],
   template: `
     <!-- ── Skeleton (todos los viewports mientras loading=true) ── -->
     @if (loading()) {
       <div
         class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
         aria-busy="true"
-        [attr.aria-label]="'Cargando ' + ariaLabel()"
+        [attr.aria-label]="'DATA_TABLE.ARIA_CARGANDO' | translate:{ label: ariaLabel() }"
       >
         <!-- Skeleton header row -->
         <div class="flex items-center gap-4 border-b border-gray-100 bg-gray-50 px-5 py-3">
@@ -213,7 +214,7 @@ export class TableCardDirective {
                 <tr>
                   <td [attr.colspan]="columns().length"
                       class="py-10 text-center text-sm text-gray-400">
-                    Sin resultados para los filtros aplicados.
+                    {{ 'DATA_TABLE.SIN_RESULTADOS_FILTROS' | translate }}
                   </td>
                 </tr>
               } @else {
@@ -237,7 +238,7 @@ export class TableCardDirective {
             <div class="flex items-center gap-4">
               <!-- Page size selector -->
               <div class="flex items-center gap-1.5">
-                <span class="text-xs text-gray-400">Por página:</span>
+                <span class="text-xs text-gray-400">{{ 'DATA_TABLE.POR_PAGINA' | translate }}</span>
                 <select [class]="pageSizeSelectCls" (change)="onPageSizeChange($event)">
                   <option value="10" [selected]="selectedPageSize() === 10">10</option>
                   <option value="25" [selected]="selectedPageSize() === 25">25</option>
@@ -252,7 +253,7 @@ export class TableCardDirective {
                   [class]="pageNavBtnCls"
                   [disabled]="currentPage() <= 1"
                   (click)="prevPage()"
-                  aria-label="Página anterior"
+                  [attr.aria-label]="'DATA_TABLE.ARIA_PREV' | translate"
                 >
                   &#8592;
                 </button>
@@ -264,7 +265,7 @@ export class TableCardDirective {
                   [class]="pageNavBtnCls"
                   [disabled]="currentPage() >= totalPages()"
                   (click)="nextPage()"
-                  aria-label="Página siguiente"
+                  [attr.aria-label]="'DATA_TABLE.ARIA_NEXT' | translate"
                 >
                   &#8594;
                 </button>
@@ -303,7 +304,7 @@ export class TableCardDirective {
               (click)="prevPage()"
               aria-label="Página anterior"
             >
-              &#8592; Anterior
+              {{ 'DATA_TABLE.BTN_PREV' | translate }}
             </button>
             <span class="text-xs text-gray-500">{{ currentPage() }} / {{ totalPages() }}</span>
             <button
@@ -313,7 +314,7 @@ export class TableCardDirective {
               (click)="nextPage()"
               aria-label="Página siguiente"
             >
-              Siguiente &#8594;
+              {{ 'DATA_TABLE.BTN_NEXT' | translate }}
             </button>
           </div>
           <div class="flex items-center gap-2">

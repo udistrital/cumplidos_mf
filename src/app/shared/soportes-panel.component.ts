@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { EstadoChipComponent } from './estado-chip.component';
 import { CumplidosMidService } from '../services/cumplidos-mid.service';
@@ -61,13 +62,14 @@ function parseObservaciones(metadatos: string | undefined): string {
 @Component({
   selector: 'app-soportes-panel',
   standalone: true,
-  imports: [EstadoChipComponent],
+  imports: [EstadoChipComponent, TranslateModule],
   templateUrl: './soportes-panel.component.html',
 })
 export class SoportesPanelComponent {
   readonly item = input<PanelCumplidoData | null>(null);
   readonly actionableEstados = input<string[]>(['PRS']);
   readonly panelReadonly = input<boolean>(false);
+  readonly showObservaciones = input<boolean>(true);
 
   readonly cerrar = output<void>();
   readonly aprobar = output<number>();
@@ -101,6 +103,7 @@ export class SoportesPanelComponent {
   private readonly docSvc = inject(DocumentoService);
   private readonly confirmSvc = inject(ConfirmDialogService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly translate = inject(TranslateService);
 
   // Literal class strings — TW scanner must see these
   readonly closeBtnCls =
@@ -177,10 +180,10 @@ export class SoportesPanelComponent {
   async enviarObservacion(soporteId: number): Promise<void> {
     const texto = this.observaciones()[soporteId] ?? '';
     const result = await this.confirmSvc.confirm({
-      title: 'Enviar observaciones',
-      message: '¿Confirma el envío de las observaciones sobre este documento?',
-      confirmLabel: 'Enviar',
-      cancelLabel: 'Cancelar',
+      title: this.translate.instant('SOPORTES_PANEL.CONFIRM_TITLE'),
+      message: this.translate.instant('SOPORTES_PANEL.CONFIRM_MSG'),
+      confirmLabel: this.translate.instant('SOPORTES_PANEL.CONFIRM_OK'),
+      cancelLabel: this.translate.instant('SOPORTES_PANEL.CONFIRM_CANCEL'),
     });
     if (!result.confirmed) return;
 
@@ -211,7 +214,7 @@ export class SoportesPanelComponent {
             this.enviandoObs.update((s) => ({ ...s, [soporteId]: false }));
             this.obsError.update((s) => ({
               ...s,
-              [soporteId]: 'Error al guardar las observaciones.',
+              [soporteId]: this.translate.instant('SOPORTES_PANEL.ERROR_GUARDAR_OBS'),
             }));
           },
         });
@@ -220,7 +223,7 @@ export class SoportesPanelComponent {
         this.enviandoObs.update((s) => ({ ...s, [soporteId]: false }));
         this.obsError.update((s) => ({
           ...s,
-          [soporteId]: 'Error al obtener el documento.',
+          [soporteId]: this.translate.instant('SOPORTES_PANEL.ERROR_OBTENER_DOC'),
         }));
       },
     });

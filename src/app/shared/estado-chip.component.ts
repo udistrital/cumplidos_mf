@@ -1,4 +1,6 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { TranslateService } from '@ngx-translate/core';
 import { ESTADO_CONFIG } from './estado.constants';
 
 @Component({
@@ -17,7 +19,21 @@ export class EstadoChipComponent {
    */
   readonly compact = input<boolean>(false);
 
-  protected readonly lbl = computed(() => ESTADO_CONFIG[this.estado()]?.label ?? this.estado());
+  private readonly translate = inject(TranslateService);
+  private readonly translateLang = signal(this.translate.currentLang ?? 'es');
+
+  constructor() {
+    this.translate.onLangChange
+      .pipe(takeUntilDestroyed())
+      .subscribe((e) => this.translateLang.set(e.lang));
+  }
+
+  protected readonly lbl = computed(() => {
+    this.translateLang();
+    const key = 'ESTADOS.' + this.estado();
+    const translated = this.translate.instant(key);
+    return translated !== key ? translated : (ESTADO_CONFIG[this.estado()]?.label ?? this.estado());
+  });
 
   protected readonly cls = computed(() => {
     const color = ESTADO_CONFIG[this.estado()]?.chipClass ?? 'bg-gray-300 text-gray-800';

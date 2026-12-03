@@ -8,6 +8,8 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 /**
  * MultiSelectDropdownComponent — selector múltiple compacto con checkboxes.
@@ -34,6 +36,7 @@ export interface MultiSelectOption {
 @Component({
   selector: 'app-multi-select',
   standalone: true,
+  imports: [TranslateModule],
   template: `
     <div class="relative">
 
@@ -64,11 +67,21 @@ export interface MultiSelectOption {
           role="listbox"
           aria-multiselectable="true"
         >
+          <div class="p-2 border-b border-gray-200">
+            <input
+              type="text"
+              [placeholder]="'MULTI_SELECT.BUSCAR' | translate"
+              class="w-full rounded border border-gray-200 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-[#731514]"
+              [value]="searchTerm()"
+              (input)="searchTerm.set($any($event.target).value)"
+              (click)="$event.stopPropagation()"
+            />
+          </div>
           <div class="max-h-52 overflow-y-auto py-1">
-            @if (options().length === 0) {
-              <p class="px-3 py-2 text-sm text-gray-400">Sin opciones disponibles.</p>
+            @if (filteredOptions().length === 0) {
+              <p class="px-3 py-2 text-sm text-gray-400">{{ 'MULTI_SELECT.SIN_OPCIONES' | translate }}</p>
             }
-            @for (opt of options(); track opt.value) {
+            @for (opt of filteredOptions(); track opt.value) {
               <label [class]="optionCls">
                 <input
                   type="checkbox"
@@ -89,6 +102,14 @@ export interface MultiSelectOption {
 })
 export class MultiSelectDropdownComponent {
   private readonly el = inject(ElementRef);
+  private readonly translate = inject(TranslateService);
+  private readonly translateLang = signal(this.translate.currentLang ?? 'es');
+
+  constructor() {
+    this.translate.onLangChange
+      .pipe(takeUntilDestroyed())
+      .subscribe((e) => this.translateLang.set(e.lang));
+  }
 
   readonly options = input<MultiSelectOption[]>([]);
   readonly value = input<string[]>([]);
@@ -96,16 +117,25 @@ export class MultiSelectDropdownComponent {
   readonly valueChange = output<string[]>();
 
   readonly abierto = signal(false);
+  readonly searchTerm = signal('');
 
   // ── Computed ───────────────────────────────────────────────────────────────
 
+  readonly filteredOptions = computed(() => {
+    const q = this.searchTerm().toLowerCase();
+    return q
+      ? this.options().filter((o) => o.label.toLowerCase().includes(q))
+      : this.options();
+  });
+
   readonly triggerLabel = computed(() => {
+    this.translateLang();
     const sel = this.value();
     if (sel.length === 0) return this.placeholder();
     if (sel.length === 1) {
       return this.options().find((o) => o.value === sel[0])?.label ?? sel[0];
     }
-    return `${sel.length} seleccionados`;
+    return this.translate.instant('MULTI_SELECT.N_SELECCIONADOS', { count: sel.length });
   });
 
   readonly triggerCls = computed(() =>
@@ -136,7 +166,9 @@ export class MultiSelectDropdownComponent {
   // ── Methods ────────────────────────────────────────────────────────────────
 
   toggle(): void {
-    this.abierto.update((v) => !v);
+    const next = !this.abierto();
+    this.abierto.set(next);
+    if (!next) this.searchTerm.set('');
   }
 
   toggleOption(val: string): void {
@@ -151,6 +183,7 @@ export class MultiSelectDropdownComponent {
   onDocumentClick(event: MouseEvent): void {
     if (!(this.el.nativeElement as HTMLElement).contains(event.target as Node)) {
       this.abierto.set(false);
+      this.searchTerm.set('');
     }
   }
 }
