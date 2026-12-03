@@ -7,10 +7,12 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SlicePipe } from '@angular/common';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin, firstValueFrom } from 'rxjs';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { EstadoChipComponent } from '../../shared/estado-chip.component';
 import {
@@ -24,7 +26,7 @@ import { CumplidosCrudService } from '../../services/cumplidos-crud.service';
 import { CumplidosMidService } from '../../services/cumplidos-mid.service';
 import { GestorDocumentalService } from '../../services/gestor-documental.service';
 import { DocumentoService } from '../../services/documento.service';
-import { extractData } from '../../utils/api.util';
+import { extractData, corregirDesfaseCRUD } from '../../utils/api.util';
 import { getDocumento } from '../../utils/auth.util';
 
 // ── Domain interfaces ────────────────────────────────────────────────────────
@@ -127,7 +129,7 @@ function parseObservaciones(metadatos: string | undefined): string {
 @Component({
   selector: 'app-detalle-soporte',
   standalone: true,
-  imports: [EstadoChipComponent, SingleSelectDropdownComponent, ConfirmDialogComponent, SlicePipe],
+  imports: [TranslateModule, EstadoChipComponent, SingleSelectDropdownComponent, ConfirmDialogComponent, SlicePipe],
   templateUrl: './detalle-soporte.component.html',
 })
 export class DetalleSoporteComponent implements OnInit {
@@ -159,6 +161,10 @@ export class DetalleSoporteComponent implements OnInit {
 
   // ── ViewChild ──────────────────────────────────────────────────────────────
   @ViewChild('fileInput') private readonly fileInputEl?: ElementRef<HTMLInputElement>;
+
+  // ── i18n ──────────────────────────────────────────────────────────────────
+  private readonly translate = inject(TranslateService);
+  private readonly translateLang = signal(this.translate.currentLang ?? 'es');
 
   // ── Services ───────────────────────────────────────────────────────────────
   private readonly confirmSvc = inject(ConfirmDialogService);
@@ -209,8 +215,12 @@ export class DetalleSoporteComponent implements OnInit {
 
   // ── Computed ───────────────────────────────────────────────────────────────
   readonly mesNombre = computed(() => {
+    this.translateLang();
     const m = this.pago()?.Mes;
-    return m ? (MESES[m - 1] ?? String(m)) : '—';
+    if (!m) return '—';
+    const key = 'MESES.' + m;
+    const translated = this.translate.instant(key);
+    return translated !== key ? translated : (MESES[m - 1] ?? String(m));
   });
 
   readonly esEditable = computed(() => {
@@ -255,6 +265,9 @@ export class DetalleSoporteComponent implements OnInit {
   ) {
     this.pagoMensualId = Number(this.route.snapshot.paramMap.get('pagoMensualId'));
     this.dependencia = this.route.snapshot.queryParamMap.get('dependencia') ?? '';
+    this.translate.onLangChange
+      .pipe(takeUntilDestroyed())
+      .subscribe((e) => this.translateLang.set(e.lang));
   }
 
   ngOnInit(): void {
@@ -402,9 +415,9 @@ export class DetalleSoporteComponent implements OnInit {
       const esPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
       let error: string | undefined;
       if (!esPdf) {
-        error = 'Solo se permiten archivos PDF';
+        error = this.translate.instant('DETALLE.ERROR_SOLO_PDF');
       } else if (sizeMB > MAX_FILE_MB) {
-        error = `Supera el límite de ${MAX_FILE_MB} MB (${sizeMB.toFixed(1)} MB)`;
+        error = this.translate.instant('DETALLE.ERROR_SUPERA_MB', { max: MAX_FILE_MB, actual: sizeMB.toFixed(1) });
       }
       const sf: StagedFile = {
         id: ++this.nextFileId,
@@ -486,7 +499,7 @@ export class DetalleSoporteComponent implements OnInit {
           },
           error: () => {
             this.obsSaving.update((m) => ({ ...m, [docId]: false }));
-            this.obsErr.update((m) => ({ ...m, [docId]: 'Error al guardar la observación.' }));
+            this.obsErr.update((m) => ({ ...m, [docId]: this.translate.instant('DETALLE.ERROR_GUARDAR_OBS') }));
           },
         });
       },
@@ -499,10 +512,10 @@ export class DetalleSoporteComponent implements OnInit {
 
   async borrarDocumento(doc: DocumentoSoporte): Promise<void> {
     const result = await this.confirmSvc.confirm({
-      title: 'Eliminar documento',
-      message: '¿Eliminar este documento? No se puede deshacer.',
-      confirmLabel: 'Eliminar',
-      cancelLabel: 'Cancelar',
+      title: this.translate.instant('DETALLE.CONFIRM_ELIM_TITULO'),
+      message: this.translate.instant('DETALLE.CONFIRM_ELIM_MSG'),
+      confirmLabel: this.translate.instant('DETALLE.CONFIRM_ELIM_OK'),
+      cancelLabel: this.translate.instant('DETALLE.CONFIRM_CANCEL'),
     });
     if (!result.confirmed) return;
 
@@ -525,7 +538,7 @@ export class DetalleSoporteComponent implements OnInit {
       });
     } catch (err) {
       console.error('[detalle-soporte] No se pudo eliminar el documento', docId, err);
-      this.envioError.set('No se pudo eliminar el documento. Intente de nuevo.');
+      this.envioError.set(this.translate.instant('DETALLE.ERROR_ELIMINAR_DOC'));
     } finally {
       this.deletingDoc.update((m) => ({ ...m, [docId]: false }));
     }
@@ -664,7 +677,7 @@ export class DetalleSoporteComponent implements OnInit {
         this.archivosStaged.update((list) =>
           list.map((f) =>
             f.id === id
-              ? { ...f, uploading: false, error: 'No se pudo subir. Quita el archivo e inténtalo de nuevo.' }
+              ? { ...f, uploading: false, error: this.translate.instant('DETALLE.ERROR_NO_SUBIO') }
               : f,
           ),
         );
@@ -715,7 +728,10 @@ export class DetalleSoporteComponent implements OnInit {
           if (v && !v.CargaHabilitada) {
             cargaHabilitada = false;
             if (v.Periodo?.Inicio && v.Periodo?.Fin) {
-              periodoMsgExtra = ` El período habilitado es del ${this.fmtDate(v.Periodo.Inicio)} al ${this.fmtDate(v.Periodo.Fin)}.`;
+              periodoMsgExtra = ' ' + this.translate.instant('DETALLE.PERIODO_RANGO', {
+                inicio: this.fmtDate(v.Periodo.Inicio),
+                fin: this.fmtDateTime(v.Periodo.Fin),
+              });
             }
           }
         }
@@ -728,7 +744,7 @@ export class DetalleSoporteComponent implements OnInit {
 
     if (!cargaHabilitada) {
       this.periodoCerrado.set(
-        `La carga de cumplidos no está habilitada para este período.${periodoMsgExtra}`,
+        this.translate.instant('DETALLE.PERIODO_CERRADO') + periodoMsgExtra,
       );
       this.enviando.set(false);
       return;
@@ -737,9 +753,7 @@ export class DetalleSoporteComponent implements OnInit {
     // 2. Guard: reject if any file is still uploading
     const stillUploading = this.archivosStaged().filter((f) => f.uploading);
     if (stillUploading.length > 0) {
-      this.envioError.set(
-        'Hay archivos que aún se están subiendo. Espera a que finalicen antes de enviar.',
-      );
+      this.envioError.set(this.translate.instant('DETALLE.ERROR_ARCHIVOS_SUB'));
       this.enviando.set(false);
       return;
     }
@@ -747,11 +761,10 @@ export class DetalleSoporteComponent implements OnInit {
     this.enviando.set(false);
 
     const result = await this.confirmSvc.confirm({
-      title: 'Enviar a revisión',
-      message:
-        '¿Confirmas el envío de los soportes a revisión del supervisor? No podrás modificar los documentos mientras estén en revisión.',
-      confirmLabel: 'Enviar',
-      cancelLabel: 'Cancelar',
+      title: this.translate.instant('DETALLE.CONFIRM_ENV_TITULO'),
+      message: this.translate.instant('DETALLE.CONFIRM_ENV_MSG'),
+      confirmLabel: this.translate.instant('DETALLE.CONFIRM_ENV_OK'),
+      cancelLabel: this.translate.instant('DETALLE.CONFIRM_CANCEL'),
     });
     if (!result.confirmed) return;
     this.enviando.set(true);
@@ -782,9 +795,7 @@ export class DetalleSoporteComponent implements OnInit {
     } catch (err) {
       console.error('[detalle-soporte] Error al cambiar estado a PRS', err);
       this.enviando.set(false);
-      this.envioError.set(
-        'Los soportes se subieron pero no se pudo cambiar el estado. Contacte al administrador.',
-      );
+      this.envioError.set(this.translate.instant('DETALLE.ERROR_ESTADO'));
       return;
     }
 
@@ -793,9 +804,19 @@ export class DetalleSoporteComponent implements OnInit {
   }
 
   private fmtDate(iso: string): string {
-    const datePart = iso.split('T')[0];
+    const corrected = corregirDesfaseCRUD(iso) ?? iso;
+    const datePart = corrected.split('T')[0];
     if (!datePart) return iso;
     const [y, m, d] = datePart.split('-');
     return `${d}/${m}/${y}`;
+  }
+
+  private fmtDateTime(iso: string): string {
+    const corrected = corregirDesfaseCRUD(iso) ?? iso;
+    const datePart = corrected.split('T')[0];
+    if (!datePart) return iso;
+    const [y, m, d] = datePart.split('-');
+    const timePart = corrected.split('T')[1]?.substring(0, 5);
+    return timePart ? `${d}/${m}/${y} ${timePart}` : `${d}/${m}/${y}`;
   }
 }

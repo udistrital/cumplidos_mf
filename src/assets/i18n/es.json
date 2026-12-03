@@ -192,6 +192,8 @@
     "OBS_GUARDANDO":       "Guardando…",
     "OBS_GUARDAR":         "Guardar",
     "OBS_GUARDADA":        "Observación guardada.",
+    "OBS_LABEL":           "Obs.:",
+    "OBS_DOC_ARIA":        "Observación para {{nombre}}",
     "DOCS_CARGANDO":       "Cargando documentos...",
     "DOCS_ERROR":          "No se pudieron cargar los documentos registrados.",
     "DOCS_CARGADOS":       "Documentos cargados",
@@ -203,7 +205,23 @@
     "VISOR_TITULO":        "Vista previa",
     "VISOR_ARIA":          "Vista previa del documento",
     "VISOR_CERRAR_ARIA":   "Cerrar vista previa",
-    "VISOR_CERRAR":        "Cerrar"
+    "VISOR_CERRAR":        "Cerrar",
+    "ERROR_SOLO_PDF":      "Solo se permiten archivos PDF",
+    "ERROR_SUPERA_MB":     "Supera el límite de {{max}} MB ({{actual}} MB)",
+    "ERROR_NO_SUBIO":      "No se pudo subir. Quita el archivo e inténtalo de nuevo.",
+    "ERROR_GUARDAR_OBS":   "Error al guardar la observación.",
+    "ERROR_ELIMINAR_DOC":  "No se pudo eliminar el documento. Intente de nuevo.",
+    "CONFIRM_ELIM_TITULO": "Eliminar documento",
+    "CONFIRM_ELIM_MSG":    "¿Eliminar este documento? No se puede deshacer.",
+    "CONFIRM_ELIM_OK":     "Eliminar",
+    "CONFIRM_CANCEL":      "Cancelar",
+    "CONFIRM_ENV_TITULO":  "Enviar a revisión",
+    "CONFIRM_ENV_MSG":     "¿Confirmas el envío de los soportes a revisión del supervisor? No podrás modificar los documentos mientras estén en revisión.",
+    "CONFIRM_ENV_OK":      "Enviar",
+    "ERROR_ARCHIVOS_SUB":  "Hay archivos que aún se están subiendo. Espera a que finalicen antes de enviar.",
+    "ERROR_ESTADO":        "Los soportes se subieron pero no se pudo cambiar el estado. Contacte al administrador.",
+    "PERIODO_CERRADO":     "La carga de cumplidos no está habilitada para este período.",
+    "PERIODO_RANGO":       "El período habilitado es del {{inicio}} al {{fin}}."
   },
 
   "BANDEJA_SUPERVISOR": {

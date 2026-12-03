@@ -192,6 +192,8 @@
     "OBS_GUARDANDO":       "Saving…",
     "OBS_GUARDAR":         "Save",
     "OBS_GUARDADA":        "Comment saved.",
+    "OBS_LABEL":           "Note:",
+    "OBS_DOC_ARIA":        "Note for {{nombre}}",
     "DOCS_CARGANDO":       "Loading documents...",
     "DOCS_ERROR":          "Could not load the submitted documents.",
     "DOCS_CARGADOS":       "Uploaded documents",
@@ -203,7 +205,23 @@
     "VISOR_TITULO":        "Preview",
     "VISOR_ARIA":          "Document preview",
     "VISOR_CERRAR_ARIA":   "Close preview",
-    "VISOR_CERRAR":        "Close"
+    "VISOR_CERRAR":        "Close",
+    "ERROR_SOLO_PDF":      "Only PDF files are allowed",
+    "ERROR_SUPERA_MB":     "Exceeds the {{max}} MB limit ({{actual}} MB)",
+    "ERROR_NO_SUBIO":      "Upload failed. Remove the file and try again.",
+    "ERROR_GUARDAR_OBS":   "Error saving the note.",
+    "ERROR_ELIMINAR_DOC":  "Could not delete the document. Please try again.",
+    "CONFIRM_ELIM_TITULO": "Delete document",
+    "CONFIRM_ELIM_MSG":    "Delete this document? This cannot be undone.",
+    "CONFIRM_ELIM_OK":     "Delete",
+    "CONFIRM_CANCEL":      "Cancel",
+    "CONFIRM_ENV_TITULO":  "Submit for review",
+    "CONFIRM_ENV_MSG":     "Confirm submission of documents for supervisor review? You will not be able to modify documents while they are under review.",
+    "CONFIRM_ENV_OK":      "Submit",
+    "ERROR_ARCHIVOS_SUB":  "Some files are still uploading. Wait until they finish before submitting.",
+    "ERROR_ESTADO":        "Documents were uploaded but the status could not be updated. Contact the administrator.",
+    "PERIODO_CERRADO":     "Document submission is not enabled for this period.",
+    "PERIODO_RANGO":       "The enabled period is from {{inicio}} to {{fin}}."
   },
 
   "BANDEJA_SUPERVISOR": {
