@@ -15,9 +15,18 @@ import { LOGO_UD, LOGO_SIGUD } from './logos';
 
 // ── Tipos exportados ──────────────────────────────────────────────────────────
 
+export type EvidenciaTipo = 'texto' | 'enlace' | 'ruta';
+
 export interface EvidenciaItem {
-  tipo: 'texto' | 'enlace';
+  tipo: EvidenciaTipo;
   valor: string;
+}
+
+/** Detecta automáticamente el tipo de evidencia a partir del valor. */
+export function detectarTipoEvidencia(v: string): EvidenciaTipo {
+  if (/^(https?:\/\/|www\.)/i.test(v)) return 'enlace';
+  if (/^([A-Za-z]:\\|\\\\)/i.test(v)) return 'ruta';
+  return 'texto';
 }
 
 export interface ActividadRealizadaItem {
@@ -145,13 +154,17 @@ function construirTablaActividades(actividades: ActividadItem[]): object[][] {
       const ar = realizadas[j];
       const evidenciasStack = ar
         ? ar.evidencias.map((ev, evIdx) => {
-            const content = ev.tipo === 'enlace'
-              ? { width: '*', text: `Evidencia ${evIdx + 1}`, link: ev.valor,
-                  color: '#0645AD', decoration: 'underline', bold: true,
-                  margin: [0,0,0,2], style: 'actividadesText' }
-              : { width: '*', text: ev.valor, italics: true,
-                  margin: [0,0,0,2], style: 'actividadesText' };
-            return { columns: [{ width: 8, text: '\u2022', margin: [0,1,0,0] }, content], columnGap: 2 };
+            if (ev.tipo === 'enlace') {
+              return { text: '\u2022 ' + `Evidencia ${evIdx + 1}`, link: ev.valor,
+                color: '#0645AD', decoration: 'underline', bold: true,
+                margin: [4,0,0,2], style: 'actividadesText' };
+            }
+            if (ev.tipo === 'ruta') {
+              return { text: '\u2022 ' + ev.valor, decoration: 'underline',
+                italics: true, color: '#0645AD', margin: [4,0,0,2], style: 'actividadesText' };
+            }
+            return { text: '\u2022 ' + ev.valor, italics: true,
+              margin: [4,0,0,2], style: 'actividadesText' };
           })
         : [];
 
