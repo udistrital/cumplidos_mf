@@ -5,7 +5,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 
 import { MAIN_WIDE } from '../../shared/layout';
@@ -23,27 +25,14 @@ import {
   SingleSelectDropdownComponent,
   SingleSelectOption,
 } from '../../shared/single-select-dropdown.component';
-import { extractData } from '../../utils/api.util';
+import { extractData, corregirDesfaseCRUD } from '../../utils/api.util';
 import { getDocumento } from '../../utils/auth.util';
-import { ESTADO_CONFIG, SORT_PRIORITY } from '../../shared/estado.constants';
+import { SORT_PRIORITY } from '../../shared/estado.constants';
 
-// ── Static helpers ────────────────────────────────────────────────────────────
-
-const MES_NOMBRES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-];
-
-const MES_ABREV = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-
-const MESES = MES_NOMBRES.map((label, i) => ({ value: i + 1, label }));
+// ── Static ────────────────────────────────────────────────────────────────────
 
 const THIS_YEAR = new Date().getFullYear();
 const ANIOS = Array.from({ length: 4 }, (_, i) => THIS_YEAR + 1 - i);
-
-function formatFecha(date: Date): string {
-  return `${date.getDate()} ${MES_ABREV[date.getMonth()]} ${date.getFullYear()}`;
-}
 
 // ── Domain interfaces ─────────────────────────────────────────────────────────
 
@@ -51,12 +40,16 @@ type EstadoCode = 'CD' | 'PRS' | 'AS' | 'AP' | 'RS' | 'RO';
 type FiltroTab  = 'accion' | 'todos';
 type SortCol    = 'ano' | 'mes' | 'estado';
 
-interface SolicitudItem {
+interface SolicitudRaw {
   pagoMensualId: number;
   mes: number;
-  mesNombre: string;
   ano: number;
   estado: EstadoCode;
+  fechaMs: number | null;
+}
+
+interface SolicitudItem extends SolicitudRaw {
+  mesNombre: string;
   estadoNombre: string;
   fechaCreacion: string;
 }
@@ -83,6 +76,7 @@ interface EstadoRaw {
   selector: 'app-solicitudes',
   standalone: true,
   imports: [
+    TranslateModule,
     EstadoChipComponent,
     EmptyStateComponent,
     DataTableComponent,
@@ -97,8 +91,10 @@ export class SolicitudesComponent implements OnInit {
   readonly mainCls = MAIN_WIDE;
 
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  readonly router = inject(Router);
   private readonly crudSvc = inject(CumplidosCrudService);
+  private readonly translate = inject(TranslateService);
+  private readonly translateLang = signal(this.translate.currentLang ?? 'es');
 
   // ── Route params ───────────────────────────────────────────────────────────
   readonly numeroContrato: string;
@@ -110,7 +106,7 @@ export class SolicitudesComponent implements OnInit {
   // ── State ──────────────────────────────────────────────────────────────────
   readonly cargando = signal(true);
   readonly errorCarga = signal(false);
-  private readonly _solicitudes = signal<SolicitudItem[]>([]);
+  private readonly _solicitudes = signal<SolicitudRaw[]>([]);
 
   readonly filtroActivo = signal<FiltroTab>('accion');
   readonly sortColumn = signal<SortCol | null>('ano');
@@ -122,94 +118,106 @@ export class SolicitudesComponent implements OnInit {
   readonly formMes = signal<number | null>(null);
   readonly formError = signal<string | null>(null);
   readonly creando = signal(false);
+  readonly duplicadoModal = signal<number | null>(null);
 
   // ── Static options ─────────────────────────────────────────────────────────
   readonly aniosOptions: SingleSelectOption[] = ANIOS.map((a) => ({ value: String(a), label: String(a) }));
-  readonly mesesOptions: SingleSelectOption[] = MESES.map((m) => ({ value: String(m.value), label: m.label }));
+
+  readonly mesesOptions = computed<SingleSelectOption[]>(() => {
+    this.translateLang();
+    return Array.from({ length: 12 }, (_, i) => ({
+      value: String(i + 1),
+      label: this.translate.instant(`MESES.${i + 1}`),
+    }));
+  });
 
   readonly formAnioStr = computed(() => (this.formAnio() != null ? String(this.formAnio()) : ''));
   readonly formMesStr = computed(() => (this.formMes() != null ? String(this.formMes()) : ''));
 
   // ── Column definitions ─────────────────────────────────────────────────────
-  readonly tableColumns: TableColumn[] = [
-    {
-      key: 'numContrato',
-      header: 'N° Contrato',
-      sortable: false,
-      thClass: 'w-32 py-3 pl-5 pr-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500',
-      skHdr: 'h-2.5 w-10 animate-pulse rounded bg-gray-200',
-      skCell: 'h-4 w-10 animate-pulse rounded bg-gray-100',
-    },
-    {
-      key: 'cdp',
-      header: 'CDP',
-      sortable: false,
-      thClass: 'hidden w-24 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500 lg:table-cell',
-      skHdr: 'hidden h-2.5 w-16 animate-pulse rounded bg-gray-200 lg:block',
-      skCell: 'hidden h-4 w-16 animate-pulse rounded bg-gray-100 lg:block',
-    },
-    {
-      key: 'vigenciaCdp',
-      header: 'Vigencia CDP',
-      sortable: false,
-      thClass: 'hidden w-24 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500 lg:table-cell',
-      skHdr: 'hidden h-2.5 w-24 animate-pulse rounded bg-gray-200 lg:block',
-      skCell: 'hidden h-4 w-24 animate-pulse rounded bg-gray-100 lg:block',
-    },
-    {
-      key: 'ano',
-      header: 'Año',
-      sortable: true,
-      filterable: true,
-      filterSort: 'numeric-desc',
-      thClass: 'w-16 px-3 py-3 text-center',
-      skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
-      skCell: 'h-4 w-10 animate-pulse rounded bg-gray-100',
-    },
-    {
-      key: 'mes',
-      header: 'Mes',
-      sortable: true,
-      filterable: true,
-      filterLabelKey: 'mesNombre',
-      filterSort: 'numeric',
-      thClass: 'w-28 px-3 py-3 text-center',
-      skHdr: 'h-2.5 w-16 animate-pulse rounded bg-gray-200',
-      skCell: 'h-4 w-16 animate-pulse rounded bg-gray-100',
-    },
-    {
-      key: 'fechaCreacion',
-      header: 'Fecha creación',
-      sortable: false,
-      thClass: 'w-28 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500',
-      skHdr: 'h-2.5 w-24 animate-pulse rounded bg-gray-200',
-      skCell: 'h-4 w-24 animate-pulse rounded bg-gray-100',
-    },
-    {
-      key: 'estado',
-      header: 'Estado',
-      sortable: true,
-      filterable: true,
-      filterLabelKey: 'estadoNombre',
-      filterSort: 'flow',
-      thClass: 'w-36 px-3 py-3 text-center',
-      skHdr: 'h-2.5 flex-1 animate-pulse rounded bg-gray-200',
-      skCell: 'h-5 w-24 animate-pulse rounded-full bg-gray-100',
-    },
-    {
-      key: 'accion',
-      header: 'Acción',
-      sortable: false,
-      thClass: 'w-44 py-3 px-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500',
-      skHdr: 'h-2.5 w-28 animate-pulse rounded bg-gray-200',
-      skCell: 'h-8 w-28 animate-pulse rounded-md bg-gray-100',
-    },
-  ];
+  readonly tableColumns = computed<TableColumn[]>(() => {
+    this.translateLang();
+    return [
+      {
+        key: 'numContrato',
+        header: this.translate.instant('SOLICITUDES.COL_CONTRATO'),
+        sortable: false,
+        thClass: 'w-32 py-3 pl-5 pr-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500',
+        skHdr: 'h-2.5 w-10 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-10 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'cdp',
+        header: this.translate.instant('SOLICITUDES.COL_CDP'),
+        sortable: false,
+        thClass: 'hidden w-24 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500 lg:table-cell',
+        skHdr: 'hidden h-2.5 w-16 animate-pulse rounded bg-gray-200 lg:block',
+        skCell: 'hidden h-4 w-16 animate-pulse rounded bg-gray-100 lg:block',
+      },
+      {
+        key: 'vigenciaCdp',
+        header: this.translate.instant('SOLICITUDES.COL_VIG_CDP'),
+        sortable: false,
+        thClass: 'hidden w-24 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500 lg:table-cell',
+        skHdr: 'hidden h-2.5 w-24 animate-pulse rounded bg-gray-200 lg:block',
+        skCell: 'hidden h-4 w-24 animate-pulse rounded bg-gray-100 lg:block',
+      },
+      {
+        key: 'ano',
+        header: this.translate.instant('SOLICITUDES.COL_ANIO'),
+        sortable: true,
+        filterable: true,
+        filterSort: 'numeric-desc',
+        thClass: 'w-16 px-3 py-3 text-center',
+        skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-10 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'mes',
+        header: this.translate.instant('SOLICITUDES.COL_MES'),
+        sortable: true,
+        filterable: true,
+        filterLabelKey: 'mesNombre',
+        filterSort: 'numeric',
+        thClass: 'w-28 px-3 py-3 text-center',
+        skHdr: 'h-2.5 w-16 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-16 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'fechaCreacion',
+        header: this.translate.instant('SOLICITUDES.COL_FECHA'),
+        sortable: false,
+        thClass: 'w-28 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500',
+        skHdr: 'h-2.5 w-24 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-24 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'estado',
+        header: this.translate.instant('SOLICITUDES.COL_ESTADO'),
+        sortable: true,
+        filterable: true,
+        filterLabelKey: 'estadoNombre',
+        filterSort: 'flow',
+        thClass: 'w-36 px-3 py-3 text-center',
+        skHdr: 'h-2.5 flex-1 animate-pulse rounded bg-gray-200',
+        skCell: 'h-5 w-24 animate-pulse rounded-full bg-gray-100',
+      },
+      {
+        key: 'accion',
+        header: this.translate.instant('SOLICITUDES.COL_ACCION'),
+        sortable: false,
+        thClass: 'w-44 py-3 px-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500',
+        skHdr: 'h-2.5 w-28 animate-pulse rounded bg-gray-200',
+        skCell: 'h-8 w-28 animate-pulse rounded-md bg-gray-100',
+      },
+    ];
+  });
 
   // ── Computed ───────────────────────────────────────────────────────────────
 
-  readonly solicitudesFiltradas = computed(() => {
-    let list = this._solicitudes();
+  readonly solicitudesFiltradas = computed<SolicitudItem[]>(() => {
+    const _lang = this.translateLang();
+    let list: SolicitudRaw[] = this._solicitudes();
     if (this.filtroActivo() === 'accion') {
       list = list.filter((s) => s.estado === 'CD' || s.estado === 'RS' || s.estado === 'RO');
     }
@@ -232,21 +240,44 @@ export class SolicitudesComponent implements OnInit {
     } else if (col === 'estado') {
       list = [...list].sort((a, b) => (SORT_PRIORITY[a.estado] - SORT_PRIORITY[b.estado]) * dir);
     }
-    return list;
+    return list.map((s) => ({
+      ...s,
+      mesNombre: this.translate.instant(`MESES.${s.mes}`),
+      estadoNombre: this.translate.instant(`ESTADOS.${s.estado}`),
+      fechaCreacion: s.fechaMs != null ? this.formatFechaDisplay(s.fechaMs) : '—',
+    }));
   });
 
   readonly accionCount = computed(() =>
     this._solicitudes().filter((s) => s.estado === 'CD' || s.estado === 'RS' || s.estado === 'RO').length,
   );
 
-  readonly tabItems = computed<TabItem[]>(() => [
-    { id: 'accion', label: 'Requieren atención', count: this.accionCount() },
-    { id: 'todos', label: 'Todos' },
-  ]);
+  readonly tabItems = computed<TabItem[]>(() => {
+    this.translateLang();
+    return [
+      { id: 'accion', label: this.translate.instant('SOLICITUDES.TAB_ATENCION'), count: this.accionCount() },
+      { id: 'todos', label: this.translate.instant('SOLICITUDES.TAB_TODOS') },
+    ];
+  });
 
   readonly footerText = computed(() => {
     const n = this.solicitudesFiltradas().length;
-    return `${n} ${n === 1 ? 'solicitud' : 'solicitudes'}`;
+    if (n === 1) return this.translate.instant('SOLICITUDES.FOOTER_UNA');
+    return this.translate.instant('SOLICITUDES.FOOTER_VARIAS', { count: n });
+  });
+
+  readonly emptyTitle = computed(() => {
+    this.translateLang();
+    return this.translate.instant(
+      this.filtroActivo() === 'accion' ? 'SOLICITUDES.VACIA_TITULO_ACCION' : 'SOLICITUDES.VACIA_TITULO',
+    );
+  });
+
+  readonly emptyDesc = computed(() => {
+    this.translateLang();
+    return this.translate.instant(
+      this.filtroActivo() === 'accion' ? 'SOLICITUDES.VACIA_DESC_ACCION' : 'SOLICITUDES.VACIA_DESC',
+    );
   });
 
   // ── Literal class strings (TW scanner) ────────────────────────────────────
@@ -268,6 +299,10 @@ export class SolicitudesComponent implements OnInit {
     this.vigenciaCdp = snap.queryParamMap.get('vigenciaCdp') ?? '';
     this.vigencia = snap.queryParamMap.get('vigencia') ?? snap.queryParamMap.get('vigenciaCdp') ?? '';
     this.dependencia = snap.queryParamMap.get('dependencia') ?? '';
+
+    this.translate.onLangChange
+      .pipe(takeUntilDestroyed())
+      .subscribe((e) => this.translateLang.set(e.lang));
   }
 
   ngOnInit(): void {
@@ -283,13 +318,11 @@ export class SolicitudesComponent implements OnInit {
           data.map((p) => ({
             pagoMensualId: p.Id,
             mes: p.Mes,
-            mesNombre: MES_NOMBRES[p.Mes - 1] ?? String(p.Mes),
             ano: p.Ano,
             estado: (p.EstadoPagoMensualId?.CodigoAbreviacion ?? 'CD') as EstadoCode,
-            estadoNombre: ESTADO_CONFIG[p.EstadoPagoMensualId?.CodigoAbreviacion]?.label ?? p.EstadoPagoMensualId?.CodigoAbreviacion ?? 'CD',
-            fechaCreacion: p.FechaCreacion
-              ? formatFecha(new Date(p.FechaCreacion))
-              : '—',
+            fechaMs: p.FechaCreacion
+              ? new Date(corregirDesfaseCRUD(p.FechaCreacion)!).getTime()
+              : null,
           })),
         );
         this.cargando.set(false);
@@ -299,6 +332,16 @@ export class SolicitudesComponent implements OnInit {
         this.cargando.set(false);
       },
     });
+  }
+
+  // ── Private helpers ────────────────────────────────────────────────────────
+
+  private formatFechaDisplay(ms: number): string {
+    const d = new Date(ms);
+    const day = d.getUTCDate();
+    const mon = this.translate.instant(`MESES_ABREV.${d.getUTCMonth() + 1}`);
+    const year = d.getUTCFullYear();
+    return `${day} ${mon} ${year}`;
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
@@ -326,9 +369,9 @@ export class SolicitudesComponent implements OnInit {
   }
 
   accionBtnLabel(estado: EstadoCode): string {
-    if (estado === 'CD') return 'Cargar soportes';
-    if (estado === 'RS' || estado === 'RO') return 'Corregir soportes';
-    return 'Ver detalle';
+    if (estado === 'CD') return this.translate.instant('SOLICITUDES.BTN_CARGAR');
+    if (estado === 'RS' || estado === 'RO') return this.translate.instant('SOLICITUDES.BTN_CORREGIR');
+    return this.translate.instant('SOLICITUDES.BTN_VER');
   }
 
   // ── Form ──────────────────────────────────────────────────────────────────
@@ -347,17 +390,17 @@ export class SolicitudesComponent implements OnInit {
     const mes = this.formMes();
     const ano = this.formAnio();
     if (!mes || !ano) {
-      this.formError.set('Selecciona el mes y el año antes de crear.');
+      this.formError.set(this.translate.instant('SOLICITUDES.ERROR_SELECCIONA'));
       return;
     }
-    const duplicado = this._solicitudes().some((s) => s.mes === mes && s.ano === ano);
-    if (duplicado) {
-      this.formError.set('Ya existe una solicitud para ese período.');
+    const existente = this._solicitudes().find((s) => s.mes === mes && s.ano === ano);
+    if (existente) {
+      this.duplicadoModal.set(existente.pagoMensualId);
       return;
     }
     const doc = getDocumento();
     if (!doc) {
-      this.formError.set('No se pudo obtener el documento del usuario.');
+      this.formError.set(this.translate.instant('SOLICITUDES.ERROR_NO_DOC'));
       return;
     }
 
@@ -370,7 +413,7 @@ export class SolicitudesComponent implements OnInit {
       const estadoData = extractData<EstadoRaw[]>(estadoRes);
       const idEstadoCD = estadoData?.[0]?.Id;
       if (!idEstadoCD) {
-        this.formError.set('No se pudo obtener el estado inicial. Intente de nuevo.');
+        this.formError.set(this.translate.instant('SOLICITUDES.ERROR_NO_ESTADO'));
         this.creando.set(false);
         return;
       }
@@ -405,24 +448,22 @@ export class SolicitudesComponent implements OnInit {
       );
       const newId = extractData<PagoMensualRaw[]>(pagoRes)?.[0]?.Id;
       if (!newId) {
-        this.formError.set('El pago se creó pero no se pudo leer su identificador. Recarga la página.');
+        this.formError.set(this.translate.instant('SOLICITUDES.ERROR_NO_ID'));
         return;
       }
 
-      const nueva: SolicitudItem = {
+      const rawNueva: SolicitudRaw = {
         pagoMensualId: newId,
         mes,
-        mesNombre: MES_NOMBRES[mes - 1],
         ano,
         estado: 'CD',
-        estadoNombre: ESTADO_CONFIG['CD'].label,
-        fechaCreacion: formatFecha(new Date()),
+        fechaMs: Date.now(),
       };
-      this._solicitudes.update((list) => [nueva, ...list]);
+      this._solicitudes.update((list) => [rawNueva, ...list]);
       this.formMes.set(null);
       this.formAnio.set(null);
     } catch {
-      this.formError.set('Error al crear la solicitud. Intente de nuevo.');
+      this.formError.set(this.translate.instant('SOLICITUDES.ERROR_CREAR'));
     } finally {
       this.creando.set(false);
     }
