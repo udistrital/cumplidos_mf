@@ -508,5 +508,98 @@
     "PRELIQ_TOTAL_DEVENGADO":  "Total earnings",
     "PRELIQ_TOTAL_DESCUENTOS": "Total deductions",
     "PRELIQ_TOTAL_PAGAR":      "Total payment"
+  },
+
+  "BANDEJA_SUP": {
+    "ERROR_CARGA_TITULO":      "Could not load requests",
+    "ERROR_CARGA_DESC":        "Please verify your session and the status of the services, then reload the page.",
+
+    "CERT_TITULO":             "Generate compliance certificate",
+    "CERT_DEP":                "Department",
+    "CERT_MES":                "Certificate month",
+    "CERT_ANIO":               "Certificate year",
+    "CERT_DESDE":              "Certify from",
+    "CERT_DESDE_OPC":          "(optional)",
+    "CERT_PLACEHOLDER":        "-- Select --",
+    "CERT_GENERANDO":          "Generating...",
+    "CERT_BTN":                "Generate compliance certificate",
+    "CERT_CAMPOS_TITULO":      "Incomplete fields",
+    "CERT_CAMPOS_MSG":         "Please select the department, month and year to generate the certificate.",
+    "CERT_ERROR_TITULO":       "Error",
+    "CERT_ERROR_MSG":          "Could not retrieve certificate information. Please verify the services and try again.",
+    "CERT_SIN_TITULO":         "No results",
+    "CERT_SIN_MSG":            "No approved compliance records found for the selected department, month and year.",
+
+    "BUSCAR_PLACEHOLDER":      "Search by name, ID, contract or department",
+    "BUSCAR_ARIA":             "Search compliance records",
+
+    "VACIA_TITULO":            "No pending records",
+    "VACIA_DESC":              "There are no requests assigned to your supervision at this time.",
+
+    "SELECT_ALL":              "Select all pending",
+    "EN_REVISION":             "({{count}} under review)",
+    "DESELECCIONAR_ALL":       "Deselect all",
+
+    "ARIA_TABLA":              "Compliance records assigned for supervision",
+    "SELECT_ARIA":             "Select {{nombre}}",
+
+    "COL_DEPENDENCIA":         "Department",
+    "COL_RUBRO":               "Budget",
+    "COL_DOCUMENTO":           "ID",
+    "COL_NOMBRE":              "Name",
+    "COL_CONTRATO":            "Contract No.",
+    "COL_VIGENCIA":            "Year",
+    "COL_MES":                 "Month",
+    "COL_ANIO_SOL":            "Req. year",
+    "COL_ESTADO":              "Status",
+    "COL_ACCIONES":            "Actions",
+
+    "CARD_CONTRATO":           "Contract",
+    "CARD_PERIODO":            "Period",
+    "CARD_DEPENDENCIA":        "Department",
+    "CARD_RUBRO":              "Budget",
+
+    "BTN_REVISAR":             "Review",
+    "BTN_VER":                 "View detail",
+
+    "FOOTER_UNO":              "1 record",
+    "FOOTER_VARIOS":           "{{count}} records",
+    "FOOTER_ENCONTRADO":       " found",
+
+    "APROBAR_TITULO":          "Approve record",
+    "APROBAR_MSG":             "Do you confirm that the supporting documents meet the requirements? The status will change to Approved by supervisor.",
+    "APROBAR_CONFIRM":         "Approve",
+    "APROBAR_ERROR_TITULO":    "Approval error",
+    "APROBAR_ERROR_MSG":       "Could not approve the record. Please try again.",
+
+    "RECHAZAR_TITULO":         "Reject record",
+    "RECHAZAR_MSG":            "Do you confirm the rejection of the supporting documents? The contractor will need to correct and resubmit them.",
+    "RECHAZAR_CONFIRM":        "Reject",
+    "RECHAZAR_ERROR_EST_MSG":  "Could not retrieve the rejection status. Please try again.",
+    "RECHAZAR_ERROR_MSG":      "Could not reject the record. Please try again.",
+
+    "MASIVO_TITULO":           "Approve selected",
+    "MASIVO_MSG":              "Do you confirm the approval of {{count}} record(s)? The status will change to Approved by supervisor.",
+    "MASIVO_CONFIRM":          "Approve",
+    "MASIVO_ERROR_TITULO":     "Bulk approval result",
+    "MASIVO_ERROR_MSG":        "{{aprobados}} of {{total}} approved successfully. Could not approve: {{lista}}.",
+    "MASIVO_APROBANDO":        "Approving...",
+    "MASIVO_BTN":              "Approve selected",
+    "MASIVO_SELECCIONADOS":    "{{count}} selected",
+    "MASIVO_SELECCIONADO_DE":  "{{sel}} of {{total}} selected",
+
+    "ENTENDIDO":               "Got it",
+    "CERRAR":                  "Close",
+    "CANCELAR":                "Cancel",
+
+    "VISOR_ARIA":              "Compliance certificate preview",
+    "VISOR_TITULO":            "Compliance certificate",
+    "VISOR_GUARDAR":           "Save",
+    "VISOR_CANCELAR":          "Cancel",
+    "VISOR_FRAME_TITLE":       "Compliance certificate preview",
+
+    "ERROR_ESTADO_AS":         "Could not retrieve status AS",
+    "ERROR_INFO_ORDENADOR":    "Could not retrieve ordering officer information",
+    "ERROR_PROCESAR":          "Error processing the approval"
   }
 }

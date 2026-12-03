@@ -508,5 +508,98 @@
     "PRELIQ_TOTAL_DEVENGADO":  "Total devengado",
     "PRELIQ_TOTAL_DESCUENTOS": "Total descuentos",
     "PRELIQ_TOTAL_PAGAR":      "Total a pagar"
+  },
+
+  "BANDEJA_SUP": {
+    "ERROR_CARGA_TITULO":      "No se pudieron cargar las solicitudes",
+    "ERROR_CARGA_DESC":        "Verifique su sesión y el estado de los servicios, luego recargue la página.",
+
+    "CERT_TITULO":             "Generar certificado de cumplido",
+    "CERT_DEP":                "Dependencia",
+    "CERT_MES":                "Mes del certificado",
+    "CERT_ANIO":               "Año del certificado",
+    "CERT_DESDE":              "Certificar desde",
+    "CERT_DESDE_OPC":          "(opcional)",
+    "CERT_PLACEHOLDER":        "-- Seleccionar --",
+    "CERT_GENERANDO":          "Generando...",
+    "CERT_BTN":                "Generar certificado de cumplido",
+    "CERT_CAMPOS_TITULO":      "Campos incompletos",
+    "CERT_CAMPOS_MSG":         "Seleccione la dependencia, el mes y el año para generar el certificado.",
+    "CERT_ERROR_TITULO":       "Error",
+    "CERT_ERROR_MSG":          "No se pudo obtener la información del certificado. Verifique los servicios e intente nuevamente.",
+    "CERT_SIN_TITULO":         "Sin resultados",
+    "CERT_SIN_MSG":            "No hay cumplidos aprobados para la dependencia, mes y año seleccionados.",
+
+    "BUSCAR_PLACEHOLDER":      "Buscar por nombre, documento, contrato o dependencia",
+    "BUSCAR_ARIA":             "Buscar cumplidos",
+
+    "VACIA_TITULO":            "Sin cumplidos pendientes",
+    "VACIA_DESC":              "No hay solicitudes asignadas a su supervisión en este momento.",
+
+    "SELECT_ALL":              "Seleccionar todos los pendientes",
+    "EN_REVISION":             "({{count}} en revisión)",
+    "DESELECCIONAR_ALL":       "Deseleccionar todos",
+
+    "ARIA_TABLA":              "Cumplidos asignados a supervisión",
+    "SELECT_ARIA":             "Seleccionar {{nombre}}",
+
+    "COL_DEPENDENCIA":         "Dependencia",
+    "COL_RUBRO":               "Rubro",
+    "COL_DOCUMENTO":           "Documento",
+    "COL_NOMBRE":              "Nombre",
+    "COL_CONTRATO":            "N° Contrato",
+    "COL_VIGENCIA":            "Vigencia",
+    "COL_MES":                 "Mes",
+    "COL_ANIO_SOL":            "Año sol.",
+    "COL_ESTADO":              "Estado",
+    "COL_ACCIONES":            "Acciones",
+
+    "CARD_CONTRATO":           "Contrato",
+    "CARD_PERIODO":            "Periodo",
+    "CARD_DEPENDENCIA":        "Dependencia",
+    "CARD_RUBRO":              "Rubro",
+
+    "BTN_REVISAR":             "Revisar",
+    "BTN_VER":                 "Ver detalle",
+
+    "FOOTER_UNO":              "1 cumplido",
+    "FOOTER_VARIOS":           "{{count}} cumplidos",
+    "FOOTER_ENCONTRADO":       " encontrado(s)",
+
+    "APROBAR_TITULO":          "Aprobar cumplido",
+    "APROBAR_MSG":             "¿Confirma que los soportes cumplen con los requisitos? El estado cambiará a Aprobado por supervisor.",
+    "APROBAR_CONFIRM":         "Aprobar",
+    "APROBAR_ERROR_TITULO":    "Error al aprobar",
+    "APROBAR_ERROR_MSG":       "No se pudo aprobar el cumplido. Intente nuevamente.",
+
+    "RECHAZAR_TITULO":         "Rechazar cumplido",
+    "RECHAZAR_MSG":            "¿Confirma el rechazo de los soportes? El contratista deberá corregirlos y reenviarlos.",
+    "RECHAZAR_CONFIRM":        "Rechazar",
+    "RECHAZAR_ERROR_EST_MSG":  "No se pudo obtener el estado de rechazo. Intente nuevamente.",
+    "RECHAZAR_ERROR_MSG":      "No se pudo rechazar el cumplido. Intente nuevamente.",
+
+    "MASIVO_TITULO":           "Aprobar seleccionados",
+    "MASIVO_MSG":              "¿Confirma la aprobación de {{count}} cumplido(s)? El estado cambiará a Aprobado por supervisor.",
+    "MASIVO_CONFIRM":          "Aprobar",
+    "MASIVO_ERROR_TITULO":     "Resultado de la aprobación masiva",
+    "MASIVO_ERROR_MSG":        "{{aprobados}} de {{total}} aprobados correctamente. No se pudieron aprobar: {{lista}}.",
+    "MASIVO_APROBANDO":        "Aprobando...",
+    "MASIVO_BTN":              "Aprobar seleccionados",
+    "MASIVO_SELECCIONADOS":    "{{count}} seleccionados",
+    "MASIVO_SELECCIONADO_DE":  "{{sel}} de {{total}} seleccionados",
+
+    "ENTENDIDO":               "Entendido",
+    "CERRAR":                  "Cerrar",
+    "CANCELAR":                "Cancelar",
+
+    "VISOR_ARIA":              "Vista previa del certificado de cumplido",
+    "VISOR_TITULO":            "Certificado de cumplido",
+    "VISOR_GUARDAR":           "Guardar",
+    "VISOR_CANCELAR":          "Cancelar",
+    "VISOR_FRAME_TITLE":       "Vista previa certificado de cumplido",
+
+    "ERROR_ESTADO_AS":         "No se pudo obtener el estado AS",
+    "ERROR_INFO_ORDENADOR":    "No se pudo obtener información del ordenador",
+    "ERROR_PROCESAR":          "Error al procesar la aprobación"
   }
 }

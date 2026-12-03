@@ -5,8 +5,10 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom } from 'rxjs';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { EstadoChipComponent } from '../../shared/estado-chip.component';
 import { SearchInputComponent } from '../../shared/search-input.component';
@@ -42,13 +44,6 @@ import {
   calcMesSeguridadSocial,
   CertificacionRow,
 } from './generar-certificacion';
-
-// ── Constants ─────────────────────────────────────────────────────────────────
-
-const MESES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-];
 
 // ── Domain types ──────────────────────────────────────────────────────────────
 
@@ -90,10 +85,8 @@ interface CumplidoBandejaItem {
   numeroContrato: string;
   vigencia: number;
   mes: number;
-  mesNombre: string;
   ano: number;
   estado: string;
-  estadoNombre: string;
   dependencia: string;
   rubro: string;
   cargoResponsable: string;
@@ -125,6 +118,7 @@ const THIS_YEAR = new Date().getFullYear();
   selector: 'app-bandeja-supervisor',
   standalone: true,
   imports: [
+    TranslateModule,
     EstadoChipComponent,
     SearchInputComponent,
     EmptyStateComponent,
@@ -146,6 +140,14 @@ export class BandejaSupervisorComponent implements OnInit {
   private readonly agoraSvc = inject(AgoraService);
   private readonly confirmSvc = inject(ConfirmDialogService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly translate = inject(TranslateService);
+  private readonly translateLang = signal(this.translate.currentLang ?? 'es');
+
+  constructor() {
+    this.translate.onLangChange
+      .pipe(takeUntilDestroyed())
+      .subscribe((e) => this.translateLang.set(e.lang));
+  }
 
   // ── State ───────────────────────────────────────────────────────────────────
   readonly cargando = signal(true);
@@ -161,10 +163,13 @@ export class BandejaSupervisorComponent implements OnInit {
 
   // ── Cert state ───────────────────────────────────────────────────────────────
   readonly certDependenciasOptions = signal<SingleSelectOption[]>([]);
-  readonly certMesesOptions: SingleSelectOption[] = MES_NOMBRES_CERT.map((label, i) => ({
-    value: String(i + 1),
-    label,
-  }));
+  readonly certMesesOptions = computed<SingleSelectOption[]>(() => {
+    this.translateLang();
+    return Array.from({ length: 12 }, (_, i) => ({
+      value: String(i + 1),
+      label: this.translate.instant(`MESES.${i + 1}`),
+    }));
+  });
   readonly certAniosOptions: SingleSelectOption[] = [THIS_YEAR, THIS_YEAR - 1].map((a) => ({
     value: String(a),
     label: String(a),
@@ -195,7 +200,9 @@ export class BandejaSupervisorComponent implements OnInit {
   );
 
   // ── Column definitions ────────────────────────────────────────────────────
-  readonly tableColumns = computed((): TableColumn[] => [
+  readonly tableColumns = computed((): TableColumn[] => {
+    this.translateLang();
+    return [
     {
       key: 'select',
       header: '',
@@ -206,7 +213,7 @@ export class BandejaSupervisorComponent implements OnInit {
     },
     {
       key: 'dependencia',
-      header: 'Dependencia',
+      header: this.translate.instant('BANDEJA_SUP.COL_DEPENDENCIA'),
       sortable: true,
       filterable: true,
       thClass:
@@ -216,7 +223,7 @@ export class BandejaSupervisorComponent implements OnInit {
     },
     {
       key: 'rubro',
-      header: 'Rubro',
+      header: this.translate.instant('BANDEJA_SUP.COL_RUBRO'),
       sortable: true,
       filterable: true,
       thClass:
@@ -226,7 +233,7 @@ export class BandejaSupervisorComponent implements OnInit {
     },
     {
       key: 'documento',
-      header: 'Documento',
+      header: this.translate.instant('BANDEJA_SUP.COL_DOCUMENTO'),
       sortable: false,
       thClass:
         'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
@@ -235,16 +242,16 @@ export class BandejaSupervisorComponent implements OnInit {
     },
     {
       key: 'nombre',
-      header: 'Nombre',
+      header: this.translate.instant('BANDEJA_SUP.COL_NOMBRE'),
       sortable: false,
       thClass:
-        'px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-gray-500',
+        'min-w-[10rem] px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
       skHdr: 'h-2.5 flex-1 animate-pulse rounded bg-gray-200',
       skCell: 'h-4 w-36 animate-pulse rounded bg-gray-100',
     },
     {
       key: 'contrato',
-      header: 'N\u00b0 Contrato',
+      header: this.translate.instant('BANDEJA_SUP.COL_CONTRATO'),
       sortable: true,
       thClass:
         'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
@@ -253,7 +260,7 @@ export class BandejaSupervisorComponent implements OnInit {
     },
     {
       key: 'vigencia',
-      header: 'Vigencia',
+      header: this.translate.instant('BANDEJA_SUP.COL_VIGENCIA'),
       sortable: true,
       filterable: true,
       filterSort: 'numeric-desc',
@@ -264,7 +271,7 @@ export class BandejaSupervisorComponent implements OnInit {
     },
     {
       key: 'mes',
-      header: 'Mes',
+      header: this.translate.instant('BANDEJA_SUP.COL_MES'),
       sortable: true,
       filterable: true,
       filterLabelKey: 'mesNombre',
@@ -275,8 +282,19 @@ export class BandejaSupervisorComponent implements OnInit {
       skCell: 'h-4 w-12 animate-pulse rounded bg-gray-100',
     },
     {
+      key: 'ano',
+      header: this.translate.instant('BANDEJA_SUP.COL_ANIO_SOL'),
+      sortable: true,
+      filterable: true,
+      filterSort: 'numeric-desc',
+      thClass:
+        'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+      skHdr: 'h-2.5 w-14 animate-pulse rounded bg-gray-200',
+      skCell: 'h-4 w-12 animate-pulse rounded bg-gray-100',
+    },
+    {
       key: 'estado',
-      header: 'Estado',
+      header: this.translate.instant('BANDEJA_SUP.COL_ESTADO'),
       sortable: true,
       filterable: true,
       filterLabelKey: 'estadoNombre',
@@ -288,17 +306,19 @@ export class BandejaSupervisorComponent implements OnInit {
     },
     {
       key: 'accion',
-      header: 'Acciones',
+      header: this.translate.instant('BANDEJA_SUP.COL_ACCIONES'),
       sortable: false,
       thClass:
         'py-3.5 pl-3 pr-5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
       skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
       skCell: 'h-8 w-28 animate-pulse rounded-md bg-gray-100',
     },
-  ]);
+  ];
+  });
 
   // ── Computed ────────────────────────────────────────────────────────────────
   readonly cumplidosFiltrados = computed(() => {
+    const _lang = this.translateLang();
     const q = this.busqueda().toLowerCase().trim();
     let list = this.cumplidos();
 
@@ -343,13 +363,21 @@ export class BandejaSupervisorComponent implements OnInit {
       );
     }
 
-    return list;
+    return list.map((c) => ({
+      ...c,
+      mesNombre: this.translate.instant(`MESES.${c.mes}`),
+      estadoNombre: this.translate.instant(`ESTADOS.${c.estado}`),
+    }));
   });
 
   readonly footerText = computed(() => {
+    this.translateLang();
     const n = this.cumplidosFiltrados().length;
-    const sfx = this.busqueda() ? ' encontrado(s)' : '';
-    return `${n} cumplido${n !== 1 ? 's' : ''}${sfx}`;
+    const base = n === 1
+      ? this.translate.instant('BANDEJA_SUP.FOOTER_UNO')
+      : this.translate.instant('BANDEJA_SUP.FOOTER_VARIOS', { count: n });
+    const sfx = this.busqueda() ? this.translate.instant('BANDEJA_SUP.FOOTER_ENCONTRADO') : '';
+    return base + sfx;
   });
 
   readonly prsCount = computed(
@@ -366,6 +394,7 @@ export class BandejaSupervisorComponent implements OnInit {
   });
 
   readonly panelData = computed((): PanelCumplidoData | null => {
+    this.translateLang();
     const item = this.selectedItem();
     if (!item) return null;
     return {
@@ -374,7 +403,7 @@ export class BandejaSupervisorComponent implements OnInit {
       documento: item.documento,
       numeroContrato: item.numeroContrato,
       vigencia: String(item.vigencia),
-      mes: item.mesNombre,
+      mes: this.translate.instant(`MESES.${item.mes}`),
       ano: item.ano,
       estado: item.estado,
     };
@@ -444,10 +473,10 @@ export class BandejaSupervisorComponent implements OnInit {
 
     if (!depCodigo || !mesStr || !anoStr) {
       await this.confirmSvc.confirm({
-        title: 'Campos incompletos',
-        message: 'Seleccione la dependencia, el mes y el año para generar el certificado.',
+        title: this.translate.instant('BANDEJA_SUP.CERT_CAMPOS_TITULO'),
+        message: this.translate.instant('BANDEJA_SUP.CERT_CAMPOS_MSG'),
         variant: 'info',
-        cancelLabel: 'Entendido',
+        cancelLabel: this.translate.instant('BANDEJA_SUP.ENTENDIDO'),
       });
       return;
     }
@@ -462,16 +491,16 @@ export class BandejaSupervisorComponent implements OnInit {
     let personas: PersonaCert[];
     try {
       const res = await firstValueFrom(
-        this.midSvc.getCertificacionCumplidos(depCodigo, mes, ano),
+        this.midSvc.getCertificacionCumplidos(depCodigo, mes, ano, this.certFecha() || undefined),
       );
       personas = extractData<PersonaCert[]>(res) ?? [];
     } catch {
       this.generandoCert.set(false);
       await this.confirmSvc.confirm({
-        title: 'Error',
-        message: 'No se pudo obtener la información del certificado. Verifique los servicios e intente nuevamente.',
+        title: this.translate.instant('BANDEJA_SUP.CERT_ERROR_TITULO'),
+        message: this.translate.instant('BANDEJA_SUP.CERT_ERROR_MSG'),
         variant: 'info',
-        cancelLabel: 'Cerrar',
+        cancelLabel: this.translate.instant('BANDEJA_SUP.CERRAR'),
       });
       return;
     }
@@ -480,10 +509,10 @@ export class BandejaSupervisorComponent implements OnInit {
 
     if (personas.length === 0) {
       await this.confirmSvc.confirm({
-        title: 'Sin resultados',
-        message: 'No hay cumplidos aprobados para la dependencia, mes y año seleccionados.',
+        title: this.translate.instant('BANDEJA_SUP.CERT_SIN_TITULO'),
+        message: this.translate.instant('BANDEJA_SUP.CERT_SIN_MSG'),
         variant: 'info',
-        cancelLabel: 'Entendido',
+        cancelLabel: this.translate.instant('BANDEJA_SUP.ENTENDIDO'),
       });
       return;
     }
@@ -624,10 +653,8 @@ export class BandejaSupervisorComponent implements OnInit {
       numeroContrato: pago.NumeroContrato ?? '',
       vigencia: Number(pago.VigenciaContrato) || 0,
       mes,
-      mesNombre: MESES[mes - 1] ?? String(mes),
       ano: Number(pago.Ano) || 0,
       estado: pago.EstadoPagoMensualId?.CodigoAbreviacion ?? '',
-      estadoNombre: ESTADO_CONFIG[pago.EstadoPagoMensualId?.CodigoAbreviacion]?.label ?? pago.EstadoPagoMensualId?.CodigoAbreviacion ?? '',
       dependencia: r.NombreDependencia ?? '',
       rubro: r.Rubro ?? '',
       cargoResponsable: pago.CargoResponsable ?? '',
@@ -641,7 +668,9 @@ export class BandejaSupervisorComponent implements OnInit {
   }
 
   accionBtnLabel(estado: string): string {
-    return estado === 'PRS' ? 'Revisar' : 'Ver detalle';
+    return estado === 'PRS'
+      ? this.translate.instant('BANDEJA_SUP.BTN_REVISAR')
+      : this.translate.instant('BANDEJA_SUP.BTN_VER');
   }
 
   rubroBadgeClass(rubro: string): string {
@@ -708,11 +737,10 @@ export class BandejaSupervisorComponent implements OnInit {
     if (!item) return;
 
     const confirmed = await this.confirmSvc.confirm({
-      title: 'Aprobar cumplido',
-      message:
-        '¿Confirma que los soportes cumplen con los requisitos? El estado cambiará a Aprobado por supervisor.',
-      confirmLabel: 'Aprobar',
-      cancelLabel: 'Cancelar',
+      title: this.translate.instant('BANDEJA_SUP.APROBAR_TITULO'),
+      message: this.translate.instant('BANDEJA_SUP.APROBAR_MSG'),
+      confirmLabel: this.translate.instant('BANDEJA_SUP.APROBAR_CONFIRM'),
+      cancelLabel: this.translate.instant('BANDEJA_SUP.CANCELAR'),
     });
     if (!confirmed.confirmed) return;
 
@@ -729,10 +757,10 @@ export class BandejaSupervisorComponent implements OnInit {
       this.selectedItem.set(null);
     } else {
       await this.confirmSvc.confirm({
-        title: 'Error al aprobar',
-        message: result.error ?? 'No se pudo aprobar el cumplido. Intente nuevamente.',
+        title: this.translate.instant('BANDEJA_SUP.APROBAR_ERROR_TITULO'),
+        message: result.error ?? this.translate.instant('BANDEJA_SUP.APROBAR_ERROR_MSG'),
         variant: 'info',
-        cancelLabel: 'Cerrar',
+        cancelLabel: this.translate.instant('BANDEJA_SUP.CERRAR'),
       });
     }
   }
@@ -743,11 +771,10 @@ export class BandejaSupervisorComponent implements OnInit {
     if (!item) return;
 
     const confirmed = await this.confirmSvc.confirm({
-      title: 'Rechazar cumplido',
-      message:
-        '¿Confirma el rechazo de los soportes? El contratista deberá corregirlos y reenviarlos.',
-      confirmLabel: 'Rechazar',
-      cancelLabel: 'Cancelar',
+      title: this.translate.instant('BANDEJA_SUP.RECHAZAR_TITULO'),
+      message: this.translate.instant('BANDEJA_SUP.RECHAZAR_MSG'),
+      confirmLabel: this.translate.instant('BANDEJA_SUP.RECHAZAR_CONFIRM'),
+      cancelLabel: this.translate.instant('BANDEJA_SUP.CANCELAR'),
       variant: 'danger',
     });
     if (!confirmed.confirmed) return;
@@ -760,10 +787,10 @@ export class BandejaSupervisorComponent implements OnInit {
       estadoRsId = estados[0].Id;
     } catch {
       await this.confirmSvc.confirm({
-        title: 'Error',
-        message: 'No se pudo obtener el estado de rechazo. Intente nuevamente.',
+        title: this.translate.instant('BANDEJA_SUP.CERT_ERROR_TITULO'),
+        message: this.translate.instant('BANDEJA_SUP.RECHAZAR_ERROR_EST_MSG'),
         variant: 'info',
-        cancelLabel: 'Cerrar',
+        cancelLabel: this.translate.instant('BANDEJA_SUP.CERRAR'),
       });
       return;
     }
@@ -814,10 +841,10 @@ export class BandejaSupervisorComponent implements OnInit {
       this.selectedItem.set(null);
     } catch {
       await this.confirmSvc.confirm({
-        title: 'Error al rechazar',
-        message: 'No se pudo rechazar el cumplido. Intente nuevamente.',
+        title: this.translate.instant('BANDEJA_SUP.RECHAZAR_TITULO'),
+        message: this.translate.instant('BANDEJA_SUP.RECHAZAR_ERROR_MSG'),
         variant: 'info',
-        cancelLabel: 'Cerrar',
+        cancelLabel: this.translate.instant('BANDEJA_SUP.CERRAR'),
       });
     }
   }
@@ -828,10 +855,10 @@ export class BandejaSupervisorComponent implements OnInit {
     if (ids.length === 0) return;
 
     const confirmed = await this.confirmSvc.confirm({
-      title: 'Aprobar seleccionados',
-      message: `¿Confirma la aprobación de ${ids.length} cumplido${ids.length !== 1 ? 's' : ''}? El estado cambiará a Aprobado por supervisor.`,
-      confirmLabel: 'Aprobar',
-      cancelLabel: 'Cancelar',
+      title: this.translate.instant('BANDEJA_SUP.MASIVO_TITULO'),
+      message: this.translate.instant('BANDEJA_SUP.MASIVO_MSG', { count: ids.length }),
+      confirmLabel: this.translate.instant('BANDEJA_SUP.MASIVO_CONFIRM'),
+      cancelLabel: this.translate.instant('BANDEJA_SUP.CANCELAR'),
     });
     if (!confirmed.confirmed) return;
 
@@ -864,12 +891,14 @@ export class BandejaSupervisorComponent implements OnInit {
 
     if (failed.length > 0) {
       await this.confirmSvc.confirm({
-        title: 'Resultado de la aprobación masiva',
-        message:
-          `${succeededIds.length} de ${ids.length} aprobados correctamente. ` +
-          `No se pudieron aprobar: ${failed.join(', ')}.`,
+        title: this.translate.instant('BANDEJA_SUP.MASIVO_ERROR_TITULO'),
+        message: this.translate.instant('BANDEJA_SUP.MASIVO_ERROR_MSG', {
+          aprobados: succeededIds.length,
+          total: ids.length,
+          lista: failed.join(', '),
+        }),
         variant: 'info',
-        cancelLabel: 'Cerrar',
+        cancelLabel: this.translate.instant('BANDEJA_SUP.CERRAR'),
       });
     }
   }
@@ -886,12 +915,12 @@ export class BandejaSupervisorComponent implements OnInit {
 
       const estados = extractData<EstadoPagoMensualData[]>(estadoRes);
       if (!estados?.[0]?.Id) {
-        return { success: false, error: 'No se pudo obtener el estado AS' };
+        return { success: false, error: this.translate.instant('BANDEJA_SUP.ERROR_ESTADO_AS') };
       }
 
       const info = extractData<InformacionOrdenador>(infoRes);
       if (!info) {
-        return { success: false, error: 'No se pudo obtener información del ordenador' };
+        return { success: false, error: this.translate.instant('BANDEJA_SUP.ERROR_INFO_ORDENADOR') };
       }
 
       const docEjecutor = getDocumento();
@@ -921,7 +950,7 @@ export class BandejaSupervisorComponent implements OnInit {
       await firstValueFrom(this.crudSvc.updatePagoMensualAuditoria(item.pagoMensualId, body));
       return { success: true };
     } catch {
-      return { success: false, error: 'Error al procesar la aprobación' };
+      return { success: false, error: this.translate.instant('BANDEJA_SUP.ERROR_PROCESAR') };
     }
   }
 }
