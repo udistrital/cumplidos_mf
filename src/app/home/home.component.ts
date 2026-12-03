@@ -1,5 +1,7 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TabBarComponent, TabItem } from '../shared/tab-bar.component';
 import { getRolesUsuario } from '../utils/auth.util';
 
@@ -29,38 +31,38 @@ const ROLE_TAB: Record<string, string> = {
 };
 
 const ALL_TABS: TabItem[] = [
-  { id: 'CONTRATISTA', label: 'Contratista' },
-  { id: 'SUPERVISOR', label: 'Supervisor' },
-  { id: 'ORDENADOR', label: 'Ordenador del Gasto' },
-  { id: 'CONTROL_INTERNO', label: 'Control Interno' },
+  { id: 'CONTRATISTA',    label: 'HOME.TAB_CONTRATISTA' },
+  { id: 'SUPERVISOR',     label: 'HOME.TAB_SUPERVISOR' },
+  { id: 'ORDENADOR',      label: 'HOME.TAB_ORDENADOR' },
+  { id: 'CONTROL_INTERNO',label: 'HOME.TAB_CONTROL_INTERNO' },
 ];
 
 // ── Tarjetas reutilizadas ─────────────────────────────────────────────────────
 
 const REVISION_CUMPLIDOS: TarjetaRuta = {
-  titulo: 'Revisión de cumplidos',
-  descripcion: 'Revisión y aprobación de los cumplidos pendientes de tus contratistas',
+  titulo: 'HOME.CARD_REVISION_TITULO',
+  descripcion: 'HOME.CARD_REVISION_DESC',
   ruta: '/gestion-supervisor/bandeja',
   icono: 'bandeja',
 };
 
 const HISTORICO: TarjetaRuta = {
-  titulo: 'Histórico',
-  descripcion: 'Consulta del estado e historial de cumplidos',
+  titulo: 'HOME.CARD_HISTORICO_TITULO',
+  descripcion: 'HOME.CARD_HISTORICO_DESC',
   ruta: '/historico',
   icono: 'historico',
 };
 
 const CUMPLIDOS_APROBADOS: TarjetaRuta = {
-  titulo: 'Cumplidos aprobados',
-  descripcion: 'Consulta de los cumplidos ya aprobados',
+  titulo: 'HOME.CARD_CUMPLIDOS_APROBADOS_TITULO',
+  descripcion: 'HOME.CARD_CUMPLIDOS_APROBADOS_DESC',
   ruta: '/cumplidos-aprobados',
   icono: 'aprobados',
 };
 
 const PARAMETRIZACION: TarjetaRuta = {
-  titulo: 'Parametrización de fechas',
-  descripcion: 'Configura las fechas en que tus contratistas pueden cargar sus cumplidos',
+  titulo: 'HOME.CARD_PARAMETRIZACION_TITULO',
+  descripcion: 'HOME.CARD_PARAMETRIZACION_DESC',
   ruta: '/parametrizacion-fechas',
   icono: 'fechas',
 };
@@ -74,8 +76,8 @@ const SECCIONES_POR_TAB: Record<string, SeccionRol[]> = {
       tipo: 'accion',
       tarjetas: [
         {
-          titulo: 'Mis contratos',
-          descripcion: 'Gestión de tus contratos y solicitudes de pago mensual',
+          titulo: 'HOME.CARD_CONTRATOS_TITULO',
+          descripcion: 'HOME.CARD_CONTRATOS_DESC',
           ruta: '/gestion-contratista/contratos',
           icono: 'contratos',
         },
@@ -83,43 +85,34 @@ const SECCIONES_POR_TAB: Record<string, SeccionRol[]> = {
     },
   ],
   SUPERVISOR: [
-    { titulo: 'Bandejas de trabajo', tipo: 'accion', tarjetas: [REVISION_CUMPLIDOS] },
-    { titulo: 'Consulta', tipo: 'consulta', tarjetas: [HISTORICO] },
-    { titulo: 'Configuración', tipo: 'config', tarjetas: [PARAMETRIZACION] },
+    { titulo: 'HOME.SEC_BANDEJAS', tipo: 'accion', tarjetas: [REVISION_CUMPLIDOS] },
+    { titulo: 'HOME.SEC_CONSULTA', tipo: 'consulta', tarjetas: [HISTORICO] },
+    { titulo: 'HOME.SEC_CONFIG',   tipo: 'config',   tarjetas: [PARAMETRIZACION] },
   ],
   ORDENADOR: [
     {
-      titulo: 'Bandejas de trabajo',
+      titulo: 'HOME.SEC_BANDEJAS',
       tipo: 'accion',
       tarjetas: [
-        REVISION_CUMPLIDOS,
         {
-          titulo: 'Bandeja del ordenador',
-          descripcion: 'Aprobación de pago de los cumplidos ya revisados por el supervisor',
+          titulo: 'HOME.CARD_BANDEJA_ORD_TITULO',
+          descripcion: 'HOME.CARD_BANDEJA_ORD_DESC',
           ruta: '/gestion-ordenador/bandeja',
           icono: 'bandeja',
         },
         {
-          titulo: 'Reversión de aprobación',
-          descripcion: 'Revertir una aprobación de pago ya dada',
+          titulo: 'HOME.CARD_REVERSION_TITULO',
+          descripcion: 'HOME.CARD_REVERSION_DESC',
           ruta: '/gestion-ordenador/reversion',
           icono: 'reversion',
         },
       ],
     },
-    { titulo: 'Consulta', tipo: 'consulta', tarjetas: [HISTORICO, CUMPLIDOS_APROBADOS] },
-    { titulo: 'Configuración', tipo: 'config', tarjetas: [PARAMETRIZACION] },
+    { titulo: 'HOME.SEC_CONSULTA', tipo: 'consulta', tarjetas: [CUMPLIDOS_APROBADOS] },
   ],
   CONTROL_INTERNO: [
-    { titulo: 'Consulta', tipo: 'consulta', tarjetas: [CUMPLIDOS_APROBADOS] },
+    { titulo: 'HOME.SEC_CONSULTA', tipo: 'consulta', tarjetas: [CUMPLIDOS_APROBADOS] },
   ],
-};
-
-const ROL_LABEL: Record<string, string> = {
-  CONTRATISTA: 'Contratista',
-  SUPERVISOR: 'Supervisor',
-  ORDENADOR_DEL_GASTO: 'Ordenador del Gasto',
-  CONTROL_INTERNO: 'Control Interno',
 };
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -127,11 +120,15 @@ const ROL_LABEL: Record<string, string> = {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink, TabBarComponent],
+  imports: [RouterLink, TabBarComponent, TranslateModule],
   templateUrl: './home.component.html',
 })
 
 export class HomeComponent {
+
+  private readonly translate     = inject(TranslateService);
+  private readonly translateLang = signal(this.translate.currentLang ?? 'es');
+
   // ── Roles reactivos ────────────────────────────────────────────────────────
   // El Core escribe localStorage.user después de completar el flujo de auth.
   // Leer una sola vez en el constructor produce "sin secciones" en la primera
@@ -141,12 +138,13 @@ export class HomeComponent {
   /** true cuando ya sabemos si hay roles o no (sesión lista). */
   readonly sesionLista = signal(getRolesUsuario().length > 0);
 
-  readonly userRolLabels = computed(() => this.userRoles().map((r) => ROL_LABEL[r] ?? r));
-
-  /** Tabs visibles para este usuario (solo los de sus roles). */
-  readonly rolTabs = computed(() =>
-    ALL_TABS.filter((tab) => this.userRoles().some((r) => ROLE_TAB[r] === tab.id)),
-  );
+  /** Tabs visibles para este usuario, con labels traducidos al idioma activo. */
+  readonly rolTabs = computed(() => {
+    this.translateLang();
+    return ALL_TABS
+      .filter((tab) => this.userRoles().some((r) => ROLE_TAB[r] === tab.id))
+      .map(tab => ({ ...tab, label: this.translate.instant(tab.label) }));
+  });
 
   /** Tab activo; se inicializa en el constructor cuando los tabs están disponibles. */
   readonly rolActivo = signal<string>('');
@@ -154,6 +152,8 @@ export class HomeComponent {
   readonly secciones = computed(() => SECCIONES_POR_TAB[this.rolActivo()] ?? []);
 
   constructor() {
+    this.translate.onLangChange.pipe(takeUntilDestroyed()).subscribe((e) => this.translateLang.set(e.lang));
+
     const initTabs = this.rolTabs();
     if (initTabs.length > 0) {
       this.rolActivo.set(initTabs[0].id);

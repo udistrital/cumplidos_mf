@@ -38,6 +38,37 @@
     "12": "Dec"
   },
 
+  "HOME": {
+    "TAB_CONTRATISTA":    "Contractor",
+    "TAB_SUPERVISOR":     "Supervisor",
+    "TAB_ORDENADOR":      "Authorizing Officer",
+    "TAB_CONTROL_INTERNO":"Internal Control",
+
+    "SEC_BANDEJAS":       "Work queues",
+    "SEC_CONSULTA":       "Queries",
+    "SEC_CONFIG":         "Settings",
+
+    "CARD_CONTRATOS_TITULO":           "My contracts",
+    "CARD_CONTRATOS_DESC":             "Manage your contracts and monthly payment requests",
+    "CARD_REVISION_TITULO":            "Compliance review",
+    "CARD_REVISION_DESC":              "Review and approve pending compliance submissions from your contractors",
+    "CARD_HISTORICO_TITULO":           "History",
+    "CARD_HISTORICO_DESC":             "View the status and history of compliance submissions",
+    "CARD_CUMPLIDOS_APROBADOS_TITULO": "Approved compliance",
+    "CARD_CUMPLIDOS_APROBADOS_DESC":   "View compliance submissions already approved",
+    "CARD_PARAMETRIZACION_TITULO":     "Date configuration",
+    "CARD_PARAMETRIZACION_DESC":       "Set the dates when your contractors can submit their compliance documents",
+    "CARD_BANDEJA_ORD_TITULO":         "Authorizing officer queue",
+    "CARD_BANDEJA_ORD_DESC":           "Approve payment for compliance submissions already reviewed by the supervisor",
+    "CARD_REVERSION_TITULO":           "Approval reversal",
+    "CARD_REVERSION_DESC":             "Reverse a previously granted payment approval",
+
+    "ARIA_NAV":           "Role selector",
+    "ARIA_CARGANDO":      "Loading sections",
+    "SIN_ROL":            "Your account does not have any sections available in this module. Contact the administrator.",
+    "ABRIR":              "Open"
+  },
+
   "SOLICITUDES": {
     "NUEVA":               "New request",
     "ANIO":                "Year",

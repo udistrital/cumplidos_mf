@@ -38,6 +38,37 @@
     "12": "dic"
   },
 
+  "HOME": {
+    "TAB_CONTRATISTA":    "Contratista",
+    "TAB_SUPERVISOR":     "Supervisor",
+    "TAB_ORDENADOR":      "Ordenador del Gasto",
+    "TAB_CONTROL_INTERNO":"Control Interno",
+
+    "SEC_BANDEJAS":       "Bandejas de trabajo",
+    "SEC_CONSULTA":       "Consulta",
+    "SEC_CONFIG":         "Configuración",
+
+    "CARD_CONTRATOS_TITULO":           "Mis contratos",
+    "CARD_CONTRATOS_DESC":             "Gestión de tus contratos y solicitudes de pago mensual",
+    "CARD_REVISION_TITULO":            "Revisión de cumplidos",
+    "CARD_REVISION_DESC":              "Revisión y aprobación de los cumplidos pendientes de tus contratistas",
+    "CARD_HISTORICO_TITULO":           "Histórico",
+    "CARD_HISTORICO_DESC":             "Consulta del estado e historial de cumplidos",
+    "CARD_CUMPLIDOS_APROBADOS_TITULO": "Cumplidos aprobados",
+    "CARD_CUMPLIDOS_APROBADOS_DESC":   "Consulta de los cumplidos ya aprobados",
+    "CARD_PARAMETRIZACION_TITULO":     "Parametrización de fechas",
+    "CARD_PARAMETRIZACION_DESC":       "Configura las fechas en que tus contratistas pueden cargar sus cumplidos",
+    "CARD_BANDEJA_ORD_TITULO":         "Bandeja del ordenador",
+    "CARD_BANDEJA_ORD_DESC":           "Aprobación de pago de los cumplidos ya revisados por el supervisor",
+    "CARD_REVERSION_TITULO":           "Reversión de aprobación",
+    "CARD_REVERSION_DESC":             "Revertir una aprobación de pago ya dada",
+
+    "ARIA_NAV":           "Selector de rol",
+    "ARIA_CARGANDO":      "Cargando secciones",
+    "SIN_ROL":            "Tu usuario no tiene secciones disponibles en este módulo. Contacta al administrador.",
+    "ABRIR":              "Abrir"
+  },
+
   "SOLICITUDES": {
     "NUEVA":               "Nueva solicitud",
     "ANIO":                "Año",

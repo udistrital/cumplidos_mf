@@ -4,7 +4,7 @@
   @if (rolTabs().length > 1) {
     <nav
       class="border-b border-gray-200 bg-white px-4 sm:px-6 lg:px-8"
-      aria-label="Selector de rol"
+      [attr.aria-label]="'HOME.ARIA_NAV' | translate"
     >
       <div class="mx-auto max-w-7xl">
         <app-tab-bar
@@ -16,24 +16,13 @@
     </nav>
   }
 
-  <!-- Nota de roles activos -->
-  @if (userRolLabels().length > 0) {
-    <div class="border-b border-gray-100 bg-white px-4 py-2 sm:px-6 lg:px-8">
-      <p class="mx-auto max-w-7xl text-xs text-gray-400">
-        Secciones disponibles según los roles de su sesión:
-        @for (label of userRolLabels(); track label; let last = $last) {
-          <span class="font-medium text-gray-500">{{ label }}</span>@if (!last) {<span class="mx-1">,</span>}
-        }
-      </p>
-    </div>
-  }
 
   <!-- Contenido -->
   <main class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
 
     @if (!sesionLista()) {
       <!-- Sesión aún cargando — skeleton mientras el Core termina el flujo de auth -->
-      <div class="animate-pulse space-y-3" aria-busy="true" aria-label="Cargando secciones">
+      <div class="animate-pulse space-y-3" aria-busy="true" [attr.aria-label]="'HOME.ARIA_CARGANDO' | translate">
         <div class="h-3.5 w-44 rounded bg-gray-200"></div>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           @for (i of [1, 2, 3]; track i) {
@@ -45,7 +34,7 @@
       <!-- Sin roles reconocidos (sesión lista, pero sin roles en este módulo) -->
       <div class="rounded-xl border border-gray-100 bg-white px-5 py-12 text-center shadow-sm">
         <p class="text-sm text-gray-400">
-          Tu usuario no tiene secciones disponibles en este módulo. Contacta al administrador.
+          {{ 'HOME.SIN_ROL' | translate }}
         </p>
       </div>
     } @else {
@@ -56,7 +45,7 @@
         <section>
           @if (seccion.titulo) {
             <h2 class="mb-2 text-xs font-semibold uppercase tracking-widest text-gray-400">
-              {{ seccion.titulo }}
+              {{ seccion.titulo | translate }}
             </h2>
           }
 
@@ -65,7 +54,7 @@
               <a
                 [routerLink]="card.ruta"
                 [class]="gridCardCls"
-                [attr.aria-label]="card.titulo"
+                [attr.aria-label]="card.titulo | translate"
               >
                 <div [class]="iconoClsG[seccion.tipo]">
                   <svg
@@ -84,14 +73,14 @@
                     />
                   </svg>
                 </div>
-                <h3 class="text-sm font-semibold text-gray-900">{{ card.titulo }}</h3>
+                <h3 class="text-sm font-semibold text-gray-900">{{ card.titulo | translate }}</h3>
                 <p class="mt-1.5 flex-1 text-sm leading-relaxed text-gray-500">
-                  {{ card.descripcion }}
+                  {{ card.descripcion | translate }}
                 </p>
                 <div
                   class="mt-3 flex items-center gap-1 text-xs font-medium text-gray-400 transition-colors group-hover:text-gray-600"
                 >
-                  <span>Abrir</span>
+                  <span>{{ 'HOME.ABRIR' | translate }}</span>
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     fill="none"
