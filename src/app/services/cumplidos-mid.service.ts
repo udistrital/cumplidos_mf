@@ -106,10 +106,10 @@ export class CumplidosMidService {
     return this.http.get<unknown>(`${this.base}/download_documents/${pagoMensualId}`);
   }
 
-  getCertificacionCumplidos(dependencia: string, mes: number, ano: number) {
-    return this.http.get<unknown>(
-      `${this.base}/solicitudes_ordenador_contratistas/certificaciones/${dependencia}/${mes}/${ano}`,
-    );
+  getCertificacionCumplidos(dependencia: string, mes: number, anio: number, fechaInicio?: string) {
+    let url = `${this.base}/solicitudes_ordenador_contratistas/certificaciones?dependencia=${encodeURIComponent(dependencia)}&mes=${mes}&anio=${anio}`;
+    if (fechaInicio) url += `&fechaInicio=${encodeURIComponent(fechaInicio)}`;
+    return this.http.get<unknown>(url);
   }
 
   actualizarInforme(id: number, body: object) {

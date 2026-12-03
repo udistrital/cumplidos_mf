@@ -11,12 +11,12 @@ export interface EstadoConfig {
 }
 
 export const ESTADO_CONFIG: Record<string, EstadoConfig> = {
-  CD:  { label: 'Creado',           chipClass: 'bg-[#FF9311] text-gray-900' },
-  PRS: { label: 'En revisión',      chipClass: 'bg-[#FFB051] text-gray-900' },
-  AS:  { label: 'Aprobado Sup.',    chipClass: 'bg-[#218B22] text-white'    },
-  AP:  { label: 'Aprobado',         chipClass: 'bg-[#218B22] text-white'    },
-  RS:  { label: 'Rechazado Sup.',   chipClass: 'bg-[#930E10] text-white'    },
-  RO:  { label: 'Rechazado Ord.',   chipClass: 'bg-gray-500 text-white'     },
+  CD:  { label: 'Cargando documentos',     chipClass: 'bg-gray-100 text-gray-700'    },
+  PRS: { label: 'En revisión – supervisor',chipClass: 'bg-[#0369A1] text-white'      },
+  AS:  { label: 'En revisión – ordenador', chipClass: 'bg-[#0369A1] text-white'      },
+  AP:  { label: 'Aprobado',                chipClass: 'bg-[#218B22] text-white'       },
+  RS:  { label: 'Rechazado supervisor',    chipClass: 'bg-[#930E10] text-white'      },
+  RO:  { label: 'Rechazado ordenador',     chipClass: 'bg-[#930E10] text-white'      },
 };
 
 export const SORT_PRIORITY: Record<string, number> = {
