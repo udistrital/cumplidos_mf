@@ -46,3 +46,12 @@ Thumbs.db
 # Local env and session files
 .env
 *.local
+
+# Documentación de trabajo (solo en disco local)
+CLAUDE.md
+DIAGNOSTICO_ARQUITECTURA.md
+ENTORNO_LOCAL.md
+INTEGRACION.md
+INVENTARIO_ACCIONES.md
+MIGRATION_MAP.md
+USUARIOS_PRUEBA.md
