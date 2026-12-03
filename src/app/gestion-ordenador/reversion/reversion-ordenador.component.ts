@@ -6,6 +6,8 @@ import {
   signal,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { SearchInputComponent } from '../../shared/search-input.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
@@ -24,16 +26,9 @@ import { ConfirmDialogService } from '../../shared/confirm-dialog.service';
 import { CumplidosMidService } from '../../services/cumplidos-mid.service';
 import { CumplidosCrudService } from '../../services/cumplidos-crud.service';
 import { getDocumento } from '../../utils/auth.util';
-import { extractData } from '../../utils/api.util';
+import { extractData, corregirDesfaseCRUD } from '../../utils/api.util';
 import { truncateExecutorField } from '../../utils/domain.util';
 import { MAIN_WIDE } from '../../shared/layout';
-
-// ── Constants ─────────────────────────────────────────────────────────────────
-
-const MESES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-];
 
 // ── Domain types ──────────────────────────────────────────────────────────────
 
@@ -92,9 +87,9 @@ function mapRaw(r: PagoContratistaCdpRpRaw): CumplidoReversionItem {
     numeroContrato: p.NumeroContrato,
     vigencia: p.VigenciaContrato,
     mes: p.Mes,
-    mesNombre: MESES[p.Mes - 1] ?? String(p.Mes),
+    mesNombre: '',
     ano: p.Ano,
-    fechaAprobacion: p.FechaModificacion?.split('T')[0] ?? '',
+    fechaAprobacion: (corregirDesfaseCRUD(p.FechaModificacion) ?? p.FechaModificacion)?.split('T')[0] ?? '',
     dependencia: r.NombreDependencia ?? '',
     rubro: r.Rubro ?? '',
     cargoResponsable: p.CargoResponsable ?? '',
@@ -114,6 +109,7 @@ function mapRaw(r: PagoContratistaCdpRpRaw): CumplidoReversionItem {
     TableCardDirective,
     SoportesPanelComponent,
     ConfirmDialogComponent,
+    TranslateModule,
   ],
   templateUrl: './reversion-ordenador.component.html',
 })
@@ -123,6 +119,12 @@ export class ReversionOrdenadorComponent implements OnInit {
   private readonly midSvc = inject(CumplidosMidService);
   private readonly crudSvc = inject(CumplidosCrudService);
   private readonly confirmSvc = inject(ConfirmDialogService);
+  private readonly translate = inject(TranslateService);
+  private readonly translateLang = signal(this.translate.currentLang ?? 'es');
+
+  constructor() {
+    this.translate.onLangChange.pipe(takeUntilDestroyed()).subscribe((e) => this.translateLang.set(e.lang));
+  }
 
   private readonly miDocumento = getDocumento() ?? '';
 
@@ -139,6 +141,7 @@ export class ReversionOrdenadorComponent implements OnInit {
 
   // ── Computed ────────────────────────────────────────────────────────────────
   readonly cumplidosFiltrados = computed(() => {
+    const _lang = this.translateLang();
     const q = this.busqueda().toLowerCase().trim();
     let list = this.cumplidos();
 
@@ -186,17 +189,26 @@ export class ReversionOrdenadorComponent implements OnInit {
       list = [...list].sort((a, b) => a.fechaAprobacion.localeCompare(b.fechaAprobacion) * dir);
     }
 
-    return list;
+    return list.map((c) => ({
+      ...c,
+      mesNombre: this.translate.instant(`MESES.${c.mes}`),
+    }));
   });
 
   readonly footerText = computed(() => {
+    this.translateLang();
     const n = this.cumplidosFiltrados().length;
     const total = this.cumplidos().length;
-    if (n === total) return `${n} cumplido${n !== 1 ? 's' : ''} revertible${n !== 1 ? 's' : ''}`;
-    return `${n} de ${total} cumplidos`;
+    if (n === total) {
+      return n === 1
+        ? this.translate.instant('REVERSION.FOOTER_REVERTIBLE_UNO')
+        : this.translate.instant('REVERSION.FOOTER_REVERTIBLES', { count: n });
+    }
+    return this.translate.instant('REVERSION.FOOTER_FILTRADO', { n, total });
   });
 
   readonly panelData = computed((): PanelCumplidoData | null => {
+    this.translateLang();
     const item = this.selectedItem();
     if (!item) return null;
     return {
@@ -205,102 +217,105 @@ export class ReversionOrdenadorComponent implements OnInit {
       documento: item.documento,
       numeroContrato: item.numeroContrato,
       vigencia: String(item.vigencia),
-      mes: item.mesNombre,
+      mes: this.translate.instant(`MESES.${item.mes}`),
       ano: item.ano,
       estado: 'AP',
     };
   });
 
   // ── Columns ─────────────────────────────────────────────────────────────────
-  readonly tableColumns: TableColumn[] = [
-    {
-      key: 'dependencia',
-      header: 'Dependencia',
-      sortable: true,
-      filterable: true,
-      thClass: 'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
-      skHdr: 'hidden h-2.5 flex-1 animate-pulse rounded bg-gray-200 lg:block',
-      skCell: 'hidden h-4 w-40 animate-pulse rounded bg-gray-100 lg:block',
-    },
-    {
-      key: 'rubro',
-      header: 'Rubro',
-      sortable: false,
-      filterable: true,
-      thClass: 'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
-      skHdr: 'hidden h-2.5 w-24 animate-pulse rounded bg-gray-200 lg:block',
-      skCell: 'hidden h-5 w-28 animate-pulse rounded-full bg-gray-100 lg:block',
-    },
-    {
-      key: 'documento',
-      header: 'Documento',
-      sortable: false,
-      thClass: 'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
-      skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
-      skCell: 'h-4 w-24 animate-pulse rounded bg-gray-100',
-    },
-    {
-      key: 'nombre',
-      header: 'Nombre',
-      sortable: false,
-      thClass: 'px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-gray-500',
-      skHdr: 'h-2.5 flex-1 animate-pulse rounded bg-gray-200',
-      skCell: 'h-4 w-36 animate-pulse rounded bg-gray-100',
-    },
-    {
-      key: 'contrato',
-      header: 'N\u00b0 Contrato',
-      sortable: true,
-      thClass: 'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
-      skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
-      skCell: 'h-4 w-20 animate-pulse rounded bg-gray-100',
-    },
-    {
-      key: 'vigencia',
-      header: 'Vigencia',
-      sortable: true,
-      filterable: true,
-      thClass: 'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
-      skHdr: 'hidden h-2.5 w-14 animate-pulse rounded bg-gray-200 lg:block',
-      skCell: 'hidden h-4 w-14 animate-pulse rounded bg-gray-100 lg:block',
-    },
-    {
-      key: 'mes',
-      header: 'Mes',
-      sortable: true,
-      filterable: true,
-      filterKey: 'mes',
-      filterLabelKey: 'mesNombre',
-      thClass: 'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
-      skHdr: 'h-2.5 w-10 animate-pulse rounded bg-gray-200',
-      skCell: 'h-4 w-12 animate-pulse rounded bg-gray-100',
-    },
-    {
-      key: 'fechaAprobacion',
-      header: 'Fecha aprobaci\u00f3n',
-      sortable: true,
-      thClass: 'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
-      skHdr: 'hidden h-2.5 w-24 animate-pulse rounded bg-gray-200 lg:block',
-      skCell: 'hidden h-4 w-24 animate-pulse rounded bg-gray-100 lg:block',
-    },
-    {
-      key: 'ano',
-      header: 'A\u00f1o',
-      sortable: true,
-      filterable: true,
-      thClass: 'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
-      skHdr: 'h-2.5 w-10 animate-pulse rounded bg-gray-200',
-      skCell: 'h-4 w-12 animate-pulse rounded bg-gray-100',
-    },
-    {
-      key: 'accion',
-      header: 'Acciones',
-      sortable: false,
-      thClass: 'py-3.5 pl-3 pr-5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
-      skHdr: 'h-2.5 w-28 animate-pulse rounded bg-gray-200',
-      skCell: 'h-8 w-40 animate-pulse rounded-md bg-gray-100 mx-auto',
-    },
-  ];
+  readonly tableColumns = computed((): TableColumn[] => {
+    this.translateLang();
+    return [
+      {
+        key: 'dependencia',
+        header: this.translate.instant('REVERSION.COL_DEP'),
+        sortable: true,
+        filterable: true,
+        thClass: 'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
+        skHdr: 'hidden h-2.5 flex-1 animate-pulse rounded bg-gray-200 lg:block',
+        skCell: 'hidden h-4 w-40 animate-pulse rounded bg-gray-100 lg:block',
+      },
+      {
+        key: 'rubro',
+        header: this.translate.instant('REVERSION.COL_RUBRO'),
+        sortable: false,
+        filterable: true,
+        thClass: 'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
+        skHdr: 'hidden h-2.5 w-24 animate-pulse rounded bg-gray-200 lg:block',
+        skCell: 'hidden h-5 w-28 animate-pulse rounded-full bg-gray-100 lg:block',
+      },
+      {
+        key: 'documento',
+        header: this.translate.instant('REVERSION.COL_DOC'),
+        sortable: false,
+        thClass: 'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+        skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-24 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'nombre',
+        header: this.translate.instant('REVERSION.COL_NOMBRE'),
+        sortable: false,
+        thClass: 'min-w-[10rem] px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+        skHdr: 'h-2.5 flex-1 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-36 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'contrato',
+        header: this.translate.instant('REVERSION.COL_CONTRATO'),
+        sortable: true,
+        thClass: 'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+        skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-20 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'vigencia',
+        header: this.translate.instant('REVERSION.COL_VIGENCIA'),
+        sortable: true,
+        filterable: true,
+        thClass: 'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
+        skHdr: 'hidden h-2.5 w-14 animate-pulse rounded bg-gray-200 lg:block',
+        skCell: 'hidden h-4 w-14 animate-pulse rounded bg-gray-100 lg:block',
+      },
+      {
+        key: 'mes',
+        header: this.translate.instant('REVERSION.COL_MES'),
+        sortable: true,
+        filterable: true,
+        filterKey: 'mes',
+        filterLabelKey: 'mesNombre',
+        thClass: 'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+        skHdr: 'h-2.5 w-10 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-12 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'fechaAprobacion',
+        header: this.translate.instant('REVERSION.COL_FECHA_APROBACION'),
+        sortable: true,
+        thClass: 'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
+        skHdr: 'hidden h-2.5 w-24 animate-pulse rounded bg-gray-200 lg:block',
+        skCell: 'hidden h-4 w-24 animate-pulse rounded bg-gray-100 lg:block',
+      },
+      {
+        key: 'ano',
+        header: this.translate.instant('REVERSION.COL_ANIO_SOL'),
+        sortable: true,
+        filterable: true,
+        thClass: 'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+        skHdr: 'h-2.5 w-10 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-12 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'accion',
+        header: this.translate.instant('REVERSION.COL_ACCIONES'),
+        sortable: false,
+        thClass: 'py-3.5 pl-3 pr-5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+        skHdr: 'h-2.5 w-28 animate-pulse rounded bg-gray-200',
+        skCell: 'h-8 w-40 animate-pulse rounded-md bg-gray-100 mx-auto',
+      },
+    ];
+  });
 
   // ── Literal class strings ────────────────────────────────────────────────────
   readonly soportesBtnCls =
@@ -335,8 +350,8 @@ export class ReversionOrdenadorComponent implements OnInit {
   }
 
   rubroLabel(rubro: string): string {
-    if (rubro === 'INVERSION') return 'Inversi\u00f3n';
-    if (rubro === 'FUNCIONAMIENTO') return 'Funcionamiento';
+    if (rubro === 'INVERSION') return this.translate.instant('REVERSION.RUBRO_INVERSION');
+    if (rubro === 'FUNCIONAMIENTO') return this.translate.instant('REVERSION.RUBRO_FUNCIONAMIENTO');
     return rubro;
   }
 
@@ -366,11 +381,16 @@ export class ReversionOrdenadorComponent implements OnInit {
 
   // ── Reversión ────────────────────────────────────────────────────────────────
   async handleRevertir(item: CumplidoReversionItem): Promise<void> {
+    const mesNombre = this.translate.instant(`MESES.${item.mes}`);
     const result = await this.confirmSvc.confirm({
-      title: 'Revertir aprobación',
-      message: `¿Está seguro de revertir el cumplido de ${item.nombreContratista || item.documento} (${item.mesNombre} ${item.ano})?`,
-      confirmLabel: 'Revertir',
-      cancelLabel: 'Cancelar',
+      title: this.translate.instant('REVERSION.CONFIRM_TITULO'),
+      message: this.translate.instant('REVERSION.CONFIRM_MSG', {
+        nombre: item.nombreContratista || item.documento,
+        mes: mesNombre,
+        ano: item.ano,
+      }),
+      confirmLabel: this.translate.instant('REVERSION.CONFIRM_BTN'),
+      cancelLabel: this.translate.instant('REVERSION.CANCELAR'),
       variant: 'danger',
     });
     if (!result.confirmed) return;
@@ -385,7 +405,7 @@ export class ReversionOrdenadorComponent implements OnInit {
       // estado lookup failed — cannot proceed
     }
     if (!roEstadoId) {
-      this.errorReversion.set('No se pudo obtener el estado RO. Intente nuevamente.');
+      this.errorReversion.set(this.translate.instant('REVERSION.ERROR_RO'));
       return;
     }
 
@@ -428,7 +448,7 @@ export class ReversionOrdenadorComponent implements OnInit {
         this.selectedItem.set(null);
       }
     } catch {
-      this.errorReversion.set('No se pudo registrar la reversión. Intente nuevamente.');
+      this.errorReversion.set(this.translate.instant('REVERSION.ERROR_REVERTIR'));
     }
   }
 }
