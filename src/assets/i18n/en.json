@@ -565,7 +565,24 @@
     "PRELIQ_SEG_SOCIAL":    "Social security",
     "PRELIQ_TOTAL_DEVENGADO":  "Total earnings",
     "PRELIQ_TOTAL_DESCUENTOS": "Total deductions",
-    "PRELIQ_TOTAL_PAGAR":      "Total payment"
+    "PRELIQ_TOTAL_PAGAR":      "Total payment",
+
+    "VOLVER_ARIA":             "Return to support screen",
+    "ARIA_ELIMINAR_AR":        "Delete completed activity {{n}}",
+
+    "VALID_PROCESO":           "Select the institutional process.",
+    "VALID_PERIODO_INICIO":    "Enter the period start date.",
+    "VALID_PERIODO_FIN":       "Enter the period end date.",
+    "VALID_SIN_ACT":           "Add at least one specific activity.",
+    "VALID_ACT_DESC":          "Activity {{n}}: description is missing.",
+    "VALID_AR_DESC":           "Activity {{n}} · completed {{m}}: description of what was done is missing.",
+    "VALID_AR_PRODUCTO":       "Activity {{n}} · completed {{m}}: associated product is missing.",
+    "VALID_AR_EVID":           "Activity {{n}} · completed {{m}}: evidence {{k}} is empty.",
+
+    "ERROR_CARGA":             "Failed to load report information.",
+    "ERROR_GUARDAR_PREVIO":    "Complete the process and period dates before saving.",
+    "ERROR_GUARDAR":           "Failed to save. Changes are preserved on screen — try saving again.",
+    "ERROR_CERTIFICADO":       "Failed to upload the certificate. Please try again."
   },
 
   "BANDEJA_SUP": {

@@ -565,7 +565,24 @@
     "PRELIQ_SEG_SOCIAL":    "Seguridad social",
     "PRELIQ_TOTAL_DEVENGADO":  "Total devengado",
     "PRELIQ_TOTAL_DESCUENTOS": "Total descuentos",
-    "PRELIQ_TOTAL_PAGAR":      "Total a pagar"
+    "PRELIQ_TOTAL_PAGAR":      "Total a pagar",
+
+    "VOLVER_ARIA":             "Volver a la pantalla de soporte",
+    "ARIA_ELIMINAR_AR":        "Eliminar actividad realizada {{n}}",
+
+    "VALID_PROCESO":           "Selecciona el proceso institucional.",
+    "VALID_PERIODO_INICIO":    "Ingresa la fecha de inicio del período.",
+    "VALID_PERIODO_FIN":       "Ingresa la fecha de fin del período.",
+    "VALID_SIN_ACT":           "Agrega al menos una actividad específica.",
+    "VALID_ACT_DESC":          "Actividad {{n}}: falta la descripción.",
+    "VALID_AR_DESC":           "Actividad {{n}} · realizada {{m}}: falta la descripción de lo que se hizo.",
+    "VALID_AR_PRODUCTO":       "Actividad {{n}} · realizada {{m}}: falta el producto asociado.",
+    "VALID_AR_EVID":           "Actividad {{n}} · realizada {{m}}: evidencia {{k}} está vacía.",
+
+    "ERROR_CARGA":             "No se pudo cargar la información del informe.",
+    "ERROR_GUARDAR_PREVIO":    "Completa proceso y fechas del período antes de guardar.",
+    "ERROR_GUARDAR":           "No se pudo guardar. Los cambios se conservan en pantalla — intenta guardar de nuevo.",
+    "ERROR_CERTIFICADO":       "No se pudo subir el certificado. Intenta nuevamente."
   },
 
   "BANDEJA_SUP": {

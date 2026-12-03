@@ -6,10 +6,13 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, forkJoin, of, switchMap } from 'rxjs';
+
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { AutoGrowDirective } from './auto-grow.directive';
 import { SingleSelectDropdownComponent, SingleSelectOption } from '../../shared/single-select-dropdown.component';
@@ -17,13 +20,14 @@ import { SingleSelectDropdownComponent, SingleSelectOption } from '../../shared/
 import { CumplidosCrudService } from '../../services/cumplidos-crud.service';
 import { CumplidosMidService } from '../../services/cumplidos-mid.service';
 import { GestorDocumentalService } from '../../services/gestor-documental.service';
-import { extractData } from '../../utils/api.util';
+import { extractData, corregirDesfaseCRUD } from '../../utils/api.util';
 import { getDocumento, getNombreUsuario } from '../../utils/auth.util';
 import { MAIN_WIDE } from '../../shared/layout';
 
 import {
   crearCertificadoPDF,
   buildFilename,
+  detectarTipoEvidencia,
   type ActividadItem,
   type ActividadRealizadaItem,
   type EvidenciaItem,
@@ -186,7 +190,8 @@ function crudToActividades(cruds: ActividadEspecificaCrud[]): ActividadItem[] {
           fechaCreacion: ar.FechaCreacion,
           actividad: ar.Actividad,
           productoAsociado: ar.ProductoAsociado,
-          evidencias: deserializeEvidencias(ar.Evidencia),
+          evidencias: deserializeEvidencias(ar.Evidencia)
+            .map((ev) => ({ ...ev, tipo: detectarTipoEvidencia(ev.valor) })),
           activo: true,
         })),
     }));
@@ -298,7 +303,7 @@ const TIPO_DOCUMENTO_INFORME = 19; // mismo que soportes de cumplido
 @Component({
   selector: 'app-informe-contratista',
   standalone: true,
-  imports: [AutoGrowDirective, SingleSelectDropdownComponent],
+  imports: [AutoGrowDirective, SingleSelectDropdownComponent, TranslateModule],
   templateUrl: './informe-contratista.component.html',
 })
 export class InformeContratistaComponent implements OnInit {
@@ -353,6 +358,14 @@ export class InformeContratistaComponent implements OnInit {
   private readonly gestorDocSvc = inject(GestorDocumentalService);
   private readonly sanitizer    = inject(DomSanitizer);
   private readonly destroyRef   = inject(DestroyRef);
+  private readonly translate     = inject(TranslateService);
+  private readonly translateLang = signal(this.translate.currentLang ?? 'es');
+
+  /** Texto "sin título" traducido; reactivo al cambio de idioma. */
+  readonly sinTituloLabel = computed(() => {
+    this.translateLang();
+    return this.translate.instant('INFORME.ACT_SIN_TITULO');
+  });
 
   // ── Estado de carga ───────────────────────────────────────────────────────
   readonly cargando       = signal(true);
@@ -420,9 +433,9 @@ export class InformeContratistaComponent implements OnInit {
   });
 
   readonly mesNombre = computed(() => {
-    const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    this.translateLang();
     const m = this.pago()?.Mes;
-    return m ? (MESES[m - 1] ?? String(m)) : '—';
+    return m ? (this.translate.instant(`MESES.${m}`) || String(m)) : '—';
   });
 
   readonly fechaMinPeriodo = computed(() =>
@@ -434,20 +447,22 @@ export class InformeContratistaComponent implements OnInit {
   );
 
   readonly erroresValidacion = computed((): string[] => {
+    this.translateLang();
+    const t = (key: string, p?: object) => this.translate.instant(key, p);
     const errs: string[] = [];
-    if (!this.proceso().trim()) errs.push('Selecciona el proceso institucional.');
-    if (!this.periodoInicio())  errs.push('Ingresa la fecha de inicio del período.');
-    if (!this.periodoFin())     errs.push('Ingresa la fecha de fin del período.');
+    if (!this.proceso().trim()) errs.push(t('INFORME.VALID_PROCESO'));
+    if (!this.periodoInicio())  errs.push(t('INFORME.VALID_PERIODO_INICIO'));
+    if (!this.periodoFin())     errs.push(t('INFORME.VALID_PERIODO_FIN'));
     const acts = this.actividades().filter(a => a.activo);
     if (acts.length === 0) {
-      errs.push('Agrega al menos una actividad específica.');
+      errs.push(t('INFORME.VALID_SIN_ACT'));
       return errs;
     }
     for (let i = 0; i < acts.length; i++) {
       const act = acts[i];
       const n   = i + 1;
       if (!act.actividadEspecifica.trim())
-        errs.push(`Actividad ${n}: falta la descripción.`);
+        errs.push(t('INFORME.VALID_ACT_DESC', { n }));
       const realizadas = act.actividadesRealizadas.filter((ar) => ar.activo);
       // Las actividades realizadas son opcionales. Si cualquier campo está lleno,
       // los otros dos pasan a ser obligatorios.
@@ -459,13 +474,13 @@ export class InformeContratistaComponent implements OnInit {
         const hasEvidencias = ar.evidencias.some(ev => ev.valor.trim().length > 0);
         if (hasActividad || hasProducto || hasEvidencias) {
           if (!hasActividad)
-            errs.push(`Actividad ${n} · realizada ${m}: falta la descripción de lo que se hizo.`);
+            errs.push(t('INFORME.VALID_AR_DESC', { n, m }));
           if (!hasProducto)
-            errs.push(`Actividad ${n} · realizada ${m}: falta el producto asociado.`);
+            errs.push(t('INFORME.VALID_AR_PRODUCTO', { n, m }));
         }
         for (let k = 0; k < ar.evidencias.length; k++) {
           if (!ar.evidencias[k].valor.trim())
-            errs.push(`Actividad ${n} · realizada ${m}: evidencia ${k + 1} está vacía.`);
+            errs.push(t('INFORME.VALID_AR_EVID', { n, m, k: k + 1 }));
         }
       }
     }
@@ -494,6 +509,8 @@ export class InformeContratistaComponent implements OnInit {
     // Leer item id pasado por detalle-soporte vía router state
     const nav = this.router.getCurrentNavigation();
     this.informeItemId = Number(nav?.extras?.state?.['informeItemId'] ?? 0);
+
+    this.translate.onLangChange.pipe(takeUntilDestroyed()).subscribe((e) => this.translateLang.set(e.lang));
   }
 
   // ── Ciclo de vida ─────────────────────────────────────────────────────────
@@ -577,7 +594,7 @@ export class InformeContratistaComponent implements OnInit {
       },
       error: (err) => {
         console.error('Error cargando informe:', err);
-        this.errorCarga.set('No se pudo cargar la información del informe.');
+        this.errorCarga.set(this.translate.instant('INFORME.ERROR_CARGA'));
         this.cargando.set(false);
       },
     });
@@ -590,8 +607,8 @@ export class InformeContratistaComponent implements OnInit {
     this.informeFechaCreacion.set(esClonado ? '' : (informe.FechaCreacion ?? ''));
     this.proceso.set(informe.Proceso ?? '');
     // Para clonado limpiar fechas para que el contratista las ajuste
-    this.periodoInicio.set(esClonado ? '' : isoDateStr(informe.PeriodoInformeInicio));
-    this.periodoFin.set(esClonado    ? '' : isoDateStr(informe.PeriodoInformeFin));
+    this.periodoInicio.set(esClonado ? '' : isoDateStr(corregirDesfaseCRUD(informe.PeriodoInformeInicio) ?? informe.PeriodoInformeInicio));
+    this.periodoFin.set(esClonado    ? '' : isoDateStr(corregirDesfaseCRUD(informe.PeriodoInformeFin)   ?? informe.PeriodoInformeFin));
     const acts = crudToActividades(informe.ActividadesEspecificas ?? []);
     if (esClonado) {
       // Los crudIds pertenecen al informe del mes anterior — quitarlos para que el POST
@@ -614,7 +631,7 @@ export class InformeContratistaComponent implements OnInit {
   async guardarInforme(): Promise<void> {
     if (this.guardando()) return;
     if (!this.proceso().trim() || !this.periodoInicio() || !this.periodoFin()) {
-      this.guardadoError.set('Completa proceso y fechas del período antes de guardar.');
+      this.guardadoError.set(this.translate.instant('INFORME.ERROR_GUARDAR_PREVIO'));
       return;
     }
     this.guardadoError.set(null);
@@ -713,7 +730,7 @@ export class InformeContratistaComponent implements OnInit {
       console.error('Error guardando informe:', err);
       // No recargar desde el servidor: el signal conserva lo que el usuario tenía
       // en memoria. Recargar mostraría el estado parcial que quedó en la DB.
-      this.guardadoError.set('No se pudo guardar. Los cambios se conservan en pantalla — intenta guardar de nuevo.');
+      this.guardadoError.set(this.translate.instant('INFORME.ERROR_GUARDAR'));
     } finally {
       this.guardando.set(false);
     }
@@ -830,7 +847,7 @@ export class InformeContratistaComponent implements OnInit {
 
     } catch (err) {
       console.error('Error subiendo certificado:', err);
-      this.subidaError.set('No se pudo subir el certificado. Intenta nuevamente.');
+      this.subidaError.set(this.translate.instant('INFORME.ERROR_CERTIFICADO'));
     } finally {
       this.subiendo.set(false);
     }
@@ -1062,7 +1079,7 @@ export class InformeContratistaComponent implements OnInit {
           actividadesRealizadas: a.actividadesRealizadas.map((ar, j) =>
             j !== arIndex ? ar : {
               ...ar,
-              evidencias: ar.evidencias.map((ev, k) => k !== evIndex ? ev : { ...ev, valor }),
+              evidencias: ar.evidencias.map((ev, k) => k !== evIndex ? ev : { ...ev, valor, tipo: detectarTipoEvidencia(valor) }),
             },
           ),
         };
