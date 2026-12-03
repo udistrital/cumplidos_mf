@@ -6,6 +6,8 @@ import {
   signal,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { EstadoChipComponent } from '../../shared/estado-chip.component';
 import { SearchInputComponent } from '../../shared/search-input.component';
@@ -31,14 +33,7 @@ import { CumplidosCrudService } from '../../services/cumplidos-crud.service';
 import { getDocumento } from '../../utils/auth.util';
 import { extractData } from '../../utils/api.util';
 import { MAIN_WIDE } from '../../shared/layout';
-import { ESTADO_CONFIG, SORT_PRIORITY } from '../../shared/estado.constants';
-
-// ── Constants ─────────────────────────────────────────────────────────────────
-
-const MESES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-];
+import { SORT_PRIORITY } from '../../shared/estado.constants';
 
 // ── Domain types ──────────────────────────────────────────────────────────────
 
@@ -102,6 +97,7 @@ type SortCol = 'dependencia' | 'rubro' | 'contrato' | 'vigencia' | 'mes' | 'esta
     SoportesPanelComponent,
     ConfirmDialogComponent,
     SingleSelectDropdownComponent,
+    TranslateModule,
   ],
   templateUrl: './bandeja-ordenador.component.html',
 })
@@ -114,6 +110,12 @@ export class BandejaOrdenadorComponent implements OnInit {
   private readonly midSvc = inject(CumplidosMidService);
   private readonly crudSvc = inject(CumplidosCrudService);
   private readonly confirmSvc = inject(ConfirmDialogService);
+  private readonly translate = inject(TranslateService);
+  private readonly translateLang = signal(this.translate.currentLang ?? 'es');
+
+  constructor() {
+    this.translate.onLangChange.pipe(takeUntilDestroyed()).subscribe((e) => this.translateLang.set(e.lang));
+  }
 
   // ── State ───────────────────────────────────────────────────────────────────
   readonly cargando = signal(true);
@@ -138,12 +140,16 @@ export class BandejaOrdenadorComponent implements OnInit {
     return [...new Set(deps)].sort((a, b) => a.localeCompare(b));
   });
 
-  readonly dependenciasOpciones = computed((): SingleSelectOption[] => [
-    { value: '', label: 'Todas las dependencias' },
-    ...this.dependenciasDisponibles().map((d) => ({ value: d, label: d })),
-  ]);
+  readonly dependenciasOpciones = computed((): SingleSelectOption[] => {
+    this.translateLang();
+    return [
+      { value: '', label: this.translate.instant('BANDEJA_ORDENADOR.PLACEHOLDER_DEP') },
+      ...this.dependenciasDisponibles().map((d) => ({ value: d, label: d })),
+    ];
+  });
 
   readonly cumplidosFiltrados = computed(() => {
+    const _lang = this.translateLang();
     const q = this.busqueda().toLowerCase().trim();
     const dep = this.filtroDependencia();
     let list = this.cumplidos();
@@ -198,13 +204,21 @@ export class BandejaOrdenadorComponent implements OnInit {
       );
     }
 
-    return list;
+    return list.map((c) => ({
+      ...c,
+      mesNombre: this.translate.instant(`MESES.${c.mes}`),
+      estadoNombre: this.translate.instant(`ESTADOS.${c.estado}`),
+    }));
   });
 
   readonly footerText = computed(() => {
+    this.translateLang();
     const n = this.cumplidosFiltrados().length;
-    const sfx = this.busqueda() || this.filtroDependencia() ? ' encontrado(s)' : '';
-    return `${n} cumplido${n !== 1 ? 's' : ''}${sfx}`;
+    const sfx = this.busqueda() || this.filtroDependencia()
+      ? this.translate.instant('BANDEJA_ORDENADOR.FOOTER_ENCONTRADO')
+      : '';
+    if (n === 1) return this.translate.instant('BANDEJA_ORDENADOR.FOOTER_UNO') + sfx;
+    return this.translate.instant('BANDEJA_ORDENADOR.FOOTER_VARIOS', { count: n }) + sfx;
   });
 
   readonly asCount = computed(
@@ -221,6 +235,7 @@ export class BandejaOrdenadorComponent implements OnInit {
   });
 
   readonly panelData = computed((): PanelCumplidoData | null => {
+    this.translateLang();
     const item = this.selectedItem();
     if (!item) return null;
     return {
@@ -229,124 +244,127 @@ export class BandejaOrdenadorComponent implements OnInit {
       documento: item.documento,
       numeroContrato: item.numeroContrato,
       vigencia: String(item.vigencia),
-      mes: item.mesNombre,
+      mes: this.translate.instant(`MESES.${item.mes}`),
       ano: item.ano,
       estado: item.estado,
     };
   });
 
   // ── Column definitions ────────────────────────────────────────────────────
-  readonly tableColumns = computed((): TableColumn[] => [
-    {
-      key: 'select',
-      header: '',
-      sortable: false,
-      thClass: 'w-10 py-3.5 pl-5 pr-0',
-      skHdr: 'h-2.5 w-4 animate-pulse rounded bg-gray-200 ml-1',
-      skCell: 'h-4 w-4 animate-pulse rounded bg-gray-100 mx-auto',
-    },
-    {
-      key: 'dependencia',
-      header: 'Dependencia',
-      sortable: true,
-      thClass:
-        'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
-      skHdr: 'hidden h-2.5 flex-1 animate-pulse rounded bg-gray-200 lg:block',
-      skCell: 'hidden h-4 w-40 animate-pulse rounded bg-gray-100 lg:block',
-    },
-    {
-      key: 'rubro',
-      header: 'Rubro',
-      sortable: true,
-      filterable: true,
-      thClass:
-        'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
-      skHdr: 'hidden h-2.5 w-24 animate-pulse rounded bg-gray-200 lg:block',
-      skCell: 'hidden h-5 w-28 animate-pulse rounded-full bg-gray-100 lg:block',
-    },
-    {
-      key: 'documento',
-      header: 'Documento',
-      sortable: false,
-      thClass:
-        'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
-      skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
-      skCell: 'h-4 w-24 animate-pulse rounded bg-gray-100',
-    },
-    {
-      key: 'nombre',
-      header: 'Nombre',
-      sortable: false,
-      thClass:
-        'px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-gray-500',
-      skHdr: 'h-2.5 flex-1 animate-pulse rounded bg-gray-200',
-      skCell: 'h-4 w-36 animate-pulse rounded bg-gray-100',
-    },
-    {
-      key: 'contrato',
-      header: 'N\u00b0 Contrato',
-      sortable: true,
-      thClass:
-        'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
-      skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
-      skCell: 'h-4 w-20 animate-pulse rounded bg-gray-100',
-    },
-    {
-      key: 'vigencia',
-      header: 'Vigencia',
-      sortable: true,
-      filterable: true,
-      filterSort: 'numeric-desc',
-      thClass:
-        'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
-      skHdr: 'hidden h-2.5 w-14 animate-pulse rounded bg-gray-200 lg:block',
-      skCell: 'hidden h-4 w-14 animate-pulse rounded bg-gray-100 lg:block',
-    },
-    {
-      key: 'mes',
-      header: 'Mes',
-      sortable: true,
-      filterable: true,
-      filterLabelKey: 'mesNombre',
-      filterSort: 'numeric',
-      thClass:
-        'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
-      skHdr: 'h-2.5 w-10 animate-pulse rounded bg-gray-200',
-      skCell: 'h-4 w-12 animate-pulse rounded bg-gray-100',
-    },
-    {
-      key: 'ano',
-      header: 'A\u00f1o',
-      sortable: true,
-      filterable: true,
-      filterSort: 'numeric-desc',
-      thClass:
-        'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
-      skHdr: 'h-2.5 w-10 animate-pulse rounded bg-gray-200',
-      skCell: 'h-4 w-12 animate-pulse rounded bg-gray-100',
-    },
-    {
-      key: 'estado',
-      header: 'Estado',
-      sortable: true,
-      filterable: true,
-      filterLabelKey: 'estadoNombre',
-      filterSort: 'flow',
-      thClass:
-        'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
-      skHdr: 'h-2.5 w-16 animate-pulse rounded bg-gray-200',
-      skCell: 'h-5 w-24 animate-pulse rounded-full bg-gray-100',
-    },
-    {
-      key: 'accion',
-      header: 'Acciones',
-      sortable: false,
-      thClass:
-        'py-3.5 pl-3 pr-5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
-      skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
-      skCell: 'h-8 w-28 animate-pulse rounded-md bg-gray-100',
-    },
-  ]);
+  readonly tableColumns = computed((): TableColumn[] => {
+    this.translateLang();
+    return [
+      {
+        key: 'select',
+        header: '',
+        sortable: false,
+        thClass: 'w-10 py-3.5 pl-5 pr-0',
+        skHdr: 'h-2.5 w-4 animate-pulse rounded bg-gray-200 ml-1',
+        skCell: 'h-4 w-4 animate-pulse rounded bg-gray-100 mx-auto',
+      },
+      {
+        key: 'dependencia',
+        header: this.translate.instant('BANDEJA_ORDENADOR.COL_DEP'),
+        sortable: true,
+        thClass:
+          'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
+        skHdr: 'hidden h-2.5 flex-1 animate-pulse rounded bg-gray-200 lg:block',
+        skCell: 'hidden h-4 w-40 animate-pulse rounded bg-gray-100 lg:block',
+      },
+      {
+        key: 'rubro',
+        header: this.translate.instant('BANDEJA_ORDENADOR.COL_RUBRO'),
+        sortable: true,
+        filterable: true,
+        thClass:
+          'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
+        skHdr: 'hidden h-2.5 w-24 animate-pulse rounded bg-gray-200 lg:block',
+        skCell: 'hidden h-5 w-28 animate-pulse rounded-full bg-gray-100 lg:block',
+      },
+      {
+        key: 'documento',
+        header: this.translate.instant('BANDEJA_ORDENADOR.COL_DOC'),
+        sortable: false,
+        thClass:
+          'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+        skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-24 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'nombre',
+        header: this.translate.instant('BANDEJA_ORDENADOR.COL_NOMBRE'),
+        sortable: false,
+        thClass:
+          'min-w-[10rem] px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+        skHdr: 'h-2.5 flex-1 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-36 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'contrato',
+        header: this.translate.instant('BANDEJA_ORDENADOR.COL_CONTRATO'),
+        sortable: true,
+        thClass:
+          'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+        skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-20 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'vigencia',
+        header: this.translate.instant('BANDEJA_ORDENADOR.COL_VIGENCIA'),
+        sortable: true,
+        filterable: true,
+        filterSort: 'numeric-desc',
+        thClass:
+          'hidden px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500 lg:table-cell',
+        skHdr: 'hidden h-2.5 w-14 animate-pulse rounded bg-gray-200 lg:block',
+        skCell: 'hidden h-4 w-14 animate-pulse rounded bg-gray-100 lg:block',
+      },
+      {
+        key: 'mes',
+        header: this.translate.instant('BANDEJA_ORDENADOR.COL_MES'),
+        sortable: true,
+        filterable: true,
+        filterLabelKey: 'mesNombre',
+        filterSort: 'numeric',
+        thClass:
+          'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+        skHdr: 'h-2.5 w-10 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-12 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'ano',
+        header: this.translate.instant('BANDEJA_ORDENADOR.COL_ANIO_SOL'),
+        sortable: true,
+        filterable: true,
+        filterSort: 'numeric-desc',
+        thClass:
+          'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+        skHdr: 'h-2.5 w-10 animate-pulse rounded bg-gray-200',
+        skCell: 'h-4 w-12 animate-pulse rounded bg-gray-100',
+      },
+      {
+        key: 'estado',
+        header: this.translate.instant('BANDEJA_ORDENADOR.COL_ESTADO'),
+        sortable: true,
+        filterable: true,
+        filterLabelKey: 'estadoNombre',
+        filterSort: 'flow',
+        thClass:
+          'px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+        skHdr: 'h-2.5 w-16 animate-pulse rounded bg-gray-200',
+        skCell: 'h-5 w-24 animate-pulse rounded-full bg-gray-100',
+      },
+      {
+        key: 'accion',
+        header: this.translate.instant('BANDEJA_ORDENADOR.COL_ACCIONES'),
+        sortable: false,
+        thClass:
+          'py-3.5 pl-3 pr-5 text-center text-xs font-semibold uppercase tracking-wide text-gray-500',
+        skHdr: 'h-2.5 w-20 animate-pulse rounded bg-gray-200',
+        skCell: 'h-8 w-28 animate-pulse rounded-md bg-gray-100',
+      },
+    ];
+  });
 
   // ── Literal class strings — TW scanner must see these ──────────────────────
   readonly checkboxCls =
@@ -407,10 +425,10 @@ export class BandejaOrdenadorComponent implements OnInit {
       numeroContrato: pago.NumeroContrato ?? '',
       vigencia: Number(pago.VigenciaContrato) || 0,
       mes,
-      mesNombre: MESES[mes - 1] ?? String(mes),
+      mesNombre: '',
       ano: Number(pago.Ano) || 0,
       estado: pago.EstadoPagoMensualId?.CodigoAbreviacion ?? '',
-      estadoNombre: ESTADO_CONFIG[pago.EstadoPagoMensualId?.CodigoAbreviacion]?.label ?? pago.EstadoPagoMensualId?.CodigoAbreviacion ?? '',
+      estadoNombre: '',
       dependencia: r.NombreDependencia ?? '',
       rubro: r.Rubro ?? '',
       cargoResponsable: pago.CargoResponsable ?? '',
@@ -478,7 +496,9 @@ export class BandejaOrdenadorComponent implements OnInit {
   }
 
   accionBtnLabel(estado: string): string {
-    return estado === 'AS' ? 'Revisar' : 'Ver detalle';
+    return estado === 'AS'
+      ? this.translate.instant('BANDEJA_ORDENADOR.BTN_REVISAR')
+      : this.translate.instant('BANDEJA_ORDENADOR.BTN_VER');
   }
 
   rubroBadgeClass(rubro: string): string {
@@ -491,11 +511,10 @@ export class BandejaOrdenadorComponent implements OnInit {
     if (!item) return;
 
     const confirmed = await this.confirmSvc.confirm({
-      title: 'Aprobar cumplido',
-      message:
-        '¿Confirma que los soportes cumplen con los requisitos? El estado cambiará a Aprobado por ordenador.',
-      confirmLabel: 'Aprobar',
-      cancelLabel: 'Cancelar',
+      title: this.translate.instant('BANDEJA_ORDENADOR.APROBAR_TITULO'),
+      message: this.translate.instant('BANDEJA_ORDENADOR.APROBAR_MSG'),
+      confirmLabel: this.translate.instant('BANDEJA_ORDENADOR.APROBAR_CONFIRM'),
+      cancelLabel: this.translate.instant('BANDEJA_ORDENADOR.CANCELAR'),
     });
     if (!confirmed.confirmed) return;
 
@@ -512,10 +531,10 @@ export class BandejaOrdenadorComponent implements OnInit {
       this.selectedItem.set(null);
     } else {
       await this.confirmSvc.confirm({
-        title: 'Error al aprobar',
-        message: result.error ?? 'No se pudo aprobar el cumplido. Intente nuevamente.',
+        title: this.translate.instant('BANDEJA_ORDENADOR.APROBAR_ERROR_TITULO'),
+        message: result.error ?? this.translate.instant('BANDEJA_ORDENADOR.APROBAR_ERROR_MSG'),
         variant: 'info',
-        cancelLabel: 'Cerrar',
+        cancelLabel: this.translate.instant('BANDEJA_ORDENADOR.CERRAR'),
       });
     }
   }
@@ -527,11 +546,10 @@ export class BandejaOrdenadorComponent implements OnInit {
     if (!item) return;
 
     const confirmed = await this.confirmSvc.confirm({
-      title: 'Rechazar cumplido',
-      message:
-        '¿Confirma el rechazo del cumplido? El contratista deberá corregir los soportes y reenviarlos al supervisor.',
-      confirmLabel: 'Rechazar',
-      cancelLabel: 'Cancelar',
+      title: this.translate.instant('BANDEJA_ORDENADOR.RECHAZAR_TITULO'),
+      message: this.translate.instant('BANDEJA_ORDENADOR.RECHAZAR_MSG'),
+      confirmLabel: this.translate.instant('BANDEJA_ORDENADOR.RECHAZAR_CONFIRM'),
+      cancelLabel: this.translate.instant('BANDEJA_ORDENADOR.CANCELAR'),
       variant: 'danger',
     });
     if (!confirmed.confirmed) return;
@@ -545,10 +563,10 @@ export class BandejaOrdenadorComponent implements OnInit {
       estadoRoId = estados[0].Id;
     } catch {
       await this.confirmSvc.confirm({
-        title: 'Error',
-        message: 'No se pudo obtener el estado de rechazo. Intente nuevamente.',
+        title: this.translate.instant('BANDEJA_ORDENADOR.ERROR_RO_TITULO'),
+        message: this.translate.instant('BANDEJA_ORDENADOR.ERROR_RO_MSG'),
         variant: 'info',
-        cancelLabel: 'Cerrar',
+        cancelLabel: this.translate.instant('BANDEJA_ORDENADOR.CERRAR'),
       });
       return;
     }
@@ -599,10 +617,10 @@ export class BandejaOrdenadorComponent implements OnInit {
       this.selectedItem.set(null);
     } catch {
       await this.confirmSvc.confirm({
-        title: 'Error al rechazar',
-        message: 'No se pudo rechazar el cumplido. Intente nuevamente.',
+        title: this.translate.instant('BANDEJA_ORDENADOR.RECHAZAR_ERROR_TITULO'),
+        message: this.translate.instant('BANDEJA_ORDENADOR.RECHAZAR_ERROR_MSG'),
         variant: 'info',
-        cancelLabel: 'Cerrar',
+        cancelLabel: this.translate.instant('BANDEJA_ORDENADOR.CERRAR'),
       });
     }
   }
@@ -615,10 +633,12 @@ export class BandejaOrdenadorComponent implements OnInit {
     if (ids.length === 0) return;
 
     const confirmed = await this.confirmSvc.confirm({
-      title: 'Aprobar seleccionados',
-      message: `¿Confirma la aprobación de ${ids.length} cumplido${ids.length !== 1 ? 's' : ''}? El estado cambiará a Aprobado por ordenador.`,
-      confirmLabel: 'Aprobar',
-      cancelLabel: 'Cancelar',
+      title: this.translate.instant('BANDEJA_ORDENADOR.MASIVO_TITULO'),
+      message: ids.length === 1
+        ? this.translate.instant('BANDEJA_ORDENADOR.MASIVO_MSG_UNO')
+        : this.translate.instant('BANDEJA_ORDENADOR.MASIVO_MSG_VARIOS', { count: ids.length }),
+      confirmLabel: this.translate.instant('BANDEJA_ORDENADOR.MASIVO_CONFIRM'),
+      cancelLabel: this.translate.instant('BANDEJA_ORDENADOR.CANCELAR'),
     });
     if (!confirmed.confirmed) return;
 
@@ -675,10 +695,10 @@ export class BandejaOrdenadorComponent implements OnInit {
       this.selectedIds.set(new Set());
     } catch {
       await this.confirmSvc.confirm({
-        title: 'Error en aprobación masiva',
-        message: 'No se pudieron aprobar los cumplidos seleccionados. Intente nuevamente.',
+        title: this.translate.instant('BANDEJA_ORDENADOR.MASIVO_ERROR_TITULO'),
+        message: this.translate.instant('BANDEJA_ORDENADOR.MASIVO_ERROR_MSG'),
         variant: 'info',
-        cancelLabel: 'Cerrar',
+        cancelLabel: this.translate.instant('BANDEJA_ORDENADOR.CERRAR'),
       });
     }
 
@@ -702,12 +722,12 @@ export class BandejaOrdenadorComponent implements OnInit {
 
       const estados = extractData<{ Id: number }[]>(estadoRes);
       if (!estados?.[0]?.Id) {
-        return { success: false, error: 'No se pudo obtener el estado AP' };
+        return { success: false, error: this.translate.instant('BANDEJA_ORDENADOR.ERROR_AP_ESTADO') };
       }
 
       const info = extractData<InformacionOrdenador>(infoRes);
       if (!info) {
-        return { success: false, error: 'No se pudo obtener información del ordenador' };
+        return { success: false, error: this.translate.instant('BANDEJA_ORDENADOR.ERROR_INFO_ORD') };
       }
 
       const docEjecutor = getDocumento();
@@ -732,7 +752,7 @@ export class BandejaOrdenadorComponent implements OnInit {
       await firstValueFrom(this.crudSvc.updatePagoMensualAuditoria(item.pagoMensualId, body));
       return { success: true };
     } catch {
-      return { success: false, error: 'Error al procesar la aprobación' };
+      return { success: false, error: this.translate.instant('BANDEJA_ORDENADOR.ERROR_PROCESAR') };
     }
   }
 }
