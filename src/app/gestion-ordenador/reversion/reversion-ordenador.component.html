@@ -1,0 +1,262 @@
+<div class="min-h-screen bg-gray-50">
+  <main [class]="mainCls">
+
+    <!-- Aviso -->
+    <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+      <p class="text-sm text-amber-800">
+        {{ 'REVERSION.AVISO_ANTES' | translate }}
+        <strong>{{ 'REVERSION.AVISO_BOLD' | translate }}</strong>
+        {{ 'REVERSION.AVISO_DESPUES' | translate }}
+      </p>
+    </div>
+
+    <!-- Error de carga -->
+    @if (errorCarga() && !cargando()) {
+      <div class="mb-4 rounded-xl border border-red-100 bg-red-50 px-5 py-4 text-sm text-red-700">
+        {{ 'REVERSION.ERROR_CARGA' | translate }}
+      </div>
+    }
+
+    <!-- Error de reversión -->
+    @if (errorReversion()) {
+      <div class="mb-4 rounded-xl border border-red-100 bg-red-50 px-5 py-4 text-sm text-red-700">
+        {{ errorReversion() }}
+      </div>
+    }
+
+    <!-- Búsqueda (solo cuando hay datos) -->
+    @if (!cargando() && cumplidos().length > 0) {
+      <div class="mb-4">
+        <app-search-input
+          [placeholder]="'REVERSION.BUSCAR_PLACEHOLDER' | translate"
+          [ariaLabel]="'REVERSION.BUSCAR_ARIA' | translate"
+          [value]="busqueda()"
+          (valueChange)="busqueda.set($event)"
+        />
+      </div>
+    }
+
+    <!-- Empty state: sin datos -->
+    @if (!cargando() && !errorCarga() && cumplidos().length === 0) {
+      <app-empty-state
+        [title]="'REVERSION.VACIA_TITULO' | translate"
+        [description]="'REVERSION.VACIA_DESC' | translate"
+        paddingClass="py-20"
+      >
+        <svg class="h-8 w-8 text-gray-400" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.5"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+      </app-empty-state>
+    }
+
+    <!-- Empty state: sin resultados de búsqueda -->
+    @else if (!cargando() && !errorCarga() && cumplidos().length > 0 && cumplidosFiltrados().length === 0) {
+      <app-empty-state
+        [title]="'REVERSION.VACIA_TITULO_BUSQ' | translate"
+        [description]="'REVERSION.VACIA_DESC_BUSQ' | translate"
+      >
+        <svg class="h-8 w-8 text-gray-400" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.5"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 15.803 7.5 7.5 0 0015.803 15.803z"/>
+        </svg>
+      </app-empty-state>
+    }
+
+    <!-- Tabla (skeleton o con datos) -->
+    @if (cargando() || (!errorCarga() && cumplidosFiltrados().length > 0)) {
+      <app-data-table
+        [columns]="tableColumns()"
+        [rows]="cumplidosFiltrados()"
+        [loading]="cargando()"
+        [skeletonRows]="7"
+        [ariaLabel]="'REVERSION.ARIA_TABLA' | translate"
+        [sortColumn]="sortColumn()"
+        [sortDirection]="sortDirection()"
+        [footerText]="footerText()"
+        [filterValues]="colFilterValues()"
+        (sortChange)="sortBy($event)"
+        (filterChange)="onColFilterChange($event)"
+      >
+
+        <!-- Celdas desktop -->
+        <ng-template appTableRow let-cumplido>
+
+          <!-- Dependencia -->
+          <td class="hidden px-3 py-4 text-center lg:table-cell">
+            <span class="text-sm text-gray-700">{{ cumplido.dependencia }}</span>
+          </td>
+
+          <!-- Rubro -->
+          <td class="hidden px-3 py-4 text-center lg:table-cell">
+            <span [class]="rubroBadgeClass(cumplido.rubro)">{{ rubroLabel(cumplido.rubro) }}</span>
+          </td>
+
+          <!-- Documento -->
+          <td class="px-3 py-4 text-center">
+            <span class="tabular-nums text-sm text-gray-600">{{ cumplido.documento }}</span>
+          </td>
+
+          <!-- Nombre -->
+          <td class="px-3 py-4 text-left">
+            <span class="text-sm font-medium text-gray-900">{{ cumplido.nombreContratista }}</span>
+          </td>
+
+          <!-- N° Contrato -->
+          <td class="px-3 py-4 text-center">
+            <span class="tabular-nums text-sm font-bold text-gray-900">
+              {{ cumplido.numeroContrato }}
+            </span>
+          </td>
+
+          <!-- Vigencia -->
+          <td class="hidden px-3 py-4 text-center lg:table-cell">
+            <span class="tabular-nums text-sm text-gray-600">{{ cumplido.vigencia }}</span>
+          </td>
+
+          <!-- Mes -->
+          <td class="px-3 py-4 text-center">
+            <span class="text-sm text-gray-600">{{ cumplido.mesNombre }}</span>
+          </td>
+
+          <!-- Fecha aprobación -->
+          <td class="hidden px-3 py-4 text-center lg:table-cell">
+            <span class="tabular-nums text-sm text-gray-600">{{ cumplido.fechaAprobacion }}</span>
+          </td>
+
+          <!-- Año -->
+          <td class="px-3 py-4 text-center">
+            <span class="tabular-nums text-sm text-gray-600">{{ cumplido.ano }}</span>
+          </td>
+
+          <!-- Acciones -->
+          <td class="py-4 pl-3 pr-5">
+            <div class="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                [class]="soportesBtnCls"
+                (click)="abrirPanel(cumplido)"
+                [attr.aria-label]="'REVERSION.BTN_SOPORTES_ARIA' | translate:{ doc: cumplido.documento }"
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
+                     stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="8" cy="8" r="3"/>
+                  <path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/>
+                </svg>
+                {{ 'REVERSION.BTN_SOPORTES' | translate }}
+              </button>
+              <button
+                type="button"
+                [class]="revertirBtnCls"
+                (click)="handleRevertir(cumplido)"
+                [attr.aria-label]="'REVERSION.BTN_REVERTIR_ARIA' | translate:{ doc: cumplido.documento }"
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
+                     stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 4h10a4 4 0 010 8H5"/>
+                  <polyline points="4,1 1,4 4,7"/>
+                </svg>
+                {{ 'REVERSION.BTN_REVERTIR' | translate }}
+              </button>
+            </div>
+          </td>
+
+        </ng-template>
+
+        <!-- Tarjetas mobile -->
+        <ng-template appTableCard let-cumplido>
+          <li class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="p-4">
+
+              <!-- Card header -->
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-bold text-gray-900">
+                    {{ cumplido.nombreContratista || cumplido.documento }}
+                  </p>
+                  <p class="mt-0.5 text-xs text-gray-500">{{ cumplido.documento }}</p>
+                </div>
+                <span [class]="rubroBadgeClass(cumplido.rubro)">{{ rubroLabel(cumplido.rubro) }}</span>
+              </div>
+
+              <!-- Detalles -->
+              <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-gray-100 pt-3">
+                <div>
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                    {{ 'REVERSION.CARD_CONTRATO' | translate }}
+                  </dt>
+                  <dd class="tabular-nums mt-0.5 text-xs font-bold text-gray-900">
+                    {{ cumplido.numeroContrato }}
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                    {{ 'REVERSION.CARD_PERIODO' | translate }}
+                  </dt>
+                  <dd class="mt-0.5 text-xs text-gray-700">
+                    {{ cumplido.mesNombre }} {{ cumplido.ano }}
+                  </dd>
+                </div>
+                <div class="col-span-2">
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                    {{ 'REVERSION.CARD_DEP' | translate }}
+                  </dt>
+                  <dd class="mt-0.5 text-xs text-gray-700">{{ cumplido.dependencia }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                    {{ 'REVERSION.CARD_FECHA_APROBACION' | translate }}
+                  </dt>
+                  <dd class="tabular-nums mt-0.5 text-xs text-gray-700">
+                    {{ cumplido.fechaAprobacion }}
+                  </dd>
+                </div>
+              </dl>
+
+              <!-- Acciones -->
+              <div class="mt-3 flex items-center justify-end gap-2">
+                <button type="button" [class]="soportesBtnCls" (click)="abrirPanel(cumplido)">
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
+                       stroke="currentColor" stroke-width="2"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="8" cy="8" r="3"/>
+                    <path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/>
+                  </svg>
+                  {{ 'REVERSION.BTN_SOPORTES' | translate }}
+                </button>
+                <button type="button" [class]="revertirBtnCls" (click)="handleRevertir(cumplido)">
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
+                       stroke="currentColor" stroke-width="2"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 4h10a4 4 0 010 8H5"/>
+                    <polyline points="4,1 1,4 4,7"/>
+                  </svg>
+                  {{ 'REVERSION.BTN_REVERTIR' | translate }}
+                </button>
+              </div>
+
+            </div>
+          </li>
+        </ng-template>
+
+      </app-data-table>
+    }
+
+  </main>
+</div>
+
+<!-- Panel de soportes (solo lectura, sin acciones) -->
+<app-soportes-panel
+  [item]="panelData()"
+  [actionableEstados]="[]"
+  [panelReadonly]="true"
+  [showObservaciones]="false"
+  (cerrar)="cerrarPanel()"
+/>
+
+<!-- Confirm dialog -->
+<app-confirm-dialog />

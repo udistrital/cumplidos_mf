@@ -1,0 +1,373 @@
+<div class="min-h-screen bg-gray-50">
+
+  <main [class]="mainCls">
+
+    <!-- ── Formulario de filtros ── -->
+      <section
+        class="mb-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+        aria-labelledby="filtros-heading"
+      >
+        <h2 id="filtros-heading" class="mb-4 text-sm font-semibold text-gray-900">
+          {{ 'HISTORICO.FILTROS_TITULO' | translate }}
+        </h2>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+
+          <!-- Dependencia (obligatorio) -->
+          <div class="sm:col-span-2">
+            <label [class]="labelCls">
+              {{ 'HISTORICO.LABEL_DEP' | translate }}
+              <span class="ml-0.5 text-[#930E10]">*</span>
+            </label>
+            @if (loadingOpciones()) {
+              <div class="h-9 animate-pulse rounded-lg bg-gray-100"></div>
+            } @else {
+              <app-multi-select
+                [options]="dependenciasOptions()"
+                [value]="filtroDependencias()"
+                [placeholder]="'HISTORICO.PLACEHOLDER_DEP' | translate"
+                (valueChange)="filtroDependencias.set($event)"
+              />
+            }
+            @if (formError()) {
+              <p class="mt-1 text-xs text-[#930E10]">{{ formError() }}</p>
+            }
+          </div>
+
+          <!-- Estado -->
+          <div>
+            <label [class]="labelCls">{{ 'HISTORICO.LABEL_ESTADO' | translate }}</label>
+            <app-multi-select
+              [options]="estadosOptions()"
+              [value]="filtroEstados()"
+              [placeholder]="'HISTORICO.PLACEHOLDER_ESTADOS' | translate"
+              (valueChange)="filtroEstados.set($event)"
+            />
+          </div>
+
+          <!-- Año -->
+          <div>
+            <label [class]="labelCls">{{ 'HISTORICO.LABEL_ANIO' | translate }}</label>
+            <app-multi-select
+              [options]="aniosOptions"
+              [value]="filtroAnios()"
+              [placeholder]="'HISTORICO.PLACEHOLDER_ANIOS' | translate"
+              (valueChange)="filtroAnios.set($event)"
+            />
+          </div>
+
+          <!-- Mes -->
+          <div>
+            <label [class]="labelCls">{{ 'HISTORICO.LABEL_MES' | translate }}</label>
+            <app-multi-select
+              [options]="mesesOptions()"
+              [value]="filtroMeses()"
+              [placeholder]="'HISTORICO.PLACEHOLDER_MESES' | translate"
+              (valueChange)="filtroMeses.set($event)"
+            />
+          </div>
+
+          <!-- Vigencia -->
+          <div>
+            <label [class]="labelCls">{{ 'HISTORICO.LABEL_VIGENCIA' | translate }}</label>
+            <app-multi-select
+              [options]="vigenciasOptions"
+              [value]="filtroVigencias()"
+              [placeholder]="'HISTORICO.PLACEHOLDER_VIGENCIAS' | translate"
+              (valueChange)="filtroVigencias.set($event)"
+            />
+          </div>
+
+          <!-- Número de documento -->
+          <div>
+            <label for="f-doc" [class]="labelCls">{{ 'HISTORICO.LABEL_DOC' | translate }}</label>
+            <input
+              id="f-doc"
+              type="text"
+              [class]="inputCls"
+              [placeholder]="'HISTORICO.EJ_DOC' | translate"
+              [value]="filtroDocumento()"
+              (input)="filtroDocumento.set($any($event.target).value)"
+            />
+          </div>
+
+          <!-- Número de contrato -->
+          <div>
+            <label for="f-cont" [class]="labelCls">{{ 'HISTORICO.LABEL_CONTRATO' | translate }}</label>
+            <input
+              id="f-cont"
+              type="text"
+              [class]="inputCls"
+              [placeholder]="'HISTORICO.EJ_CONTRATO' | translate"
+              [value]="filtroContrato()"
+              (input)="filtroContrato.set($any($event.target).value)"
+            />
+          </div>
+
+        </div>
+
+        <!-- Botones -->
+        <div class="mt-4 flex items-center justify-end gap-3">
+          <button type="button" [class]="limpiarBtnCls" (click)="limpiarFiltros()">
+            {{ 'HISTORICO.BTN_LIMPIAR' | translate }}
+          </button>
+          <button
+            type="button"
+            [class]="buscarBtnCls"
+            [disabled]="loading()"
+            (click)="buscar()"
+          >
+            @if (loading()) {
+              <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+              </svg>
+              {{ 'HISTORICO.BTN_BUSCANDO' | translate }}
+            } @else {
+              <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd"
+                  d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z"
+                  clip-rule="evenodd"/>
+              </svg>
+              {{ 'HISTORICO.BTN_BUSCAR' | translate }}
+            }
+          </button>
+        </div>
+      </section>
+
+
+    @if (buscado()) {
+
+      <!-- ── Filtros activos ── -->
+      <section
+        class="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm"
+        [attr.aria-label]="'HISTORICO.FILTROS_ACTIVOS_ARIA' | translate"
+      >
+        <div class="flex flex-1 flex-wrap gap-2">
+          @for (pill of filtroResumen(); track pill.label) {
+            <span class="inline-flex items-baseline gap-1 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs">
+              <span class="font-semibold text-gray-400">{{ pill.label }}:</span>
+              <span class="max-w-[16rem] truncate text-gray-700">{{ pill.valor }}</span>
+            </span>
+          }
+        </div>
+        <div class="flex shrink-0 items-center gap-2">
+          <button type="button" [class]="limpiarBtnCls" (click)="limpiarFiltros()">
+            {{ 'HISTORICO.BTN_NUEVA_BUSQUEDA' | translate }}
+          </button>
+        </div>
+      </section>
+    }
+
+    <!-- ── Error del servicio ── -->
+    @if (errorBusqueda()) {
+      <div
+        class="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        role="alert"
+      >
+        <svg class="mt-0.5 shrink-0" width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd"
+            d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z"
+            clip-rule="evenodd"/>
+        </svg>
+        <span>{{ errorBusqueda() }}</span>
+      </div>
+    }
+
+    <!-- ── Estado inicial: sin búsqueda ── -->
+    @else if (!buscado()) {
+      <div class="rounded-xl border border-gray-100 bg-white px-6 py-16 text-center shadow-sm">
+        <svg class="mx-auto mb-3 h-8 w-8 text-gray-300" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.5"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 15.803 7.5 7.5 0 0015.803 15.803z"/>
+        </svg>
+        <p class="text-sm text-gray-400">{{ 'HISTORICO.ESTADO_INICIAL' | translate }}</p>
+      </div>
+    }
+
+    <!-- ── Sin resultados ── -->
+    @else if (resultados().length === 0) {
+      <app-empty-state
+        [title]="'HISTORICO.VACIA_TITULO' | translate"
+        [description]="'HISTORICO.VACIA_DESC' | translate"
+      >
+        <svg class="h-8 w-8 text-gray-400" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.5"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 15.803 7.5 7.5 0 0015.803 15.803z"/>
+        </svg>
+      </app-empty-state>
+    }
+
+    <!-- ── Tabla de resultados ── -->
+    @else {
+      <app-data-table
+        [columns]="tableColumns()"
+        [rows]="cumplidosFiltrados()"
+        [loading]="false"
+        [skeletonRows]="8"
+        [ariaLabel]="'HISTORICO.ARIA_TABLA' | translate"
+        [sortColumn]="sortColumn()"
+        [sortDirection]="sortDirection()"
+        [filterValues]="colFilterValues()"
+        [footerText]="footerText()"
+        (sortChange)="sortBy($event)"
+        (filterChange)="onColFilterChange($event)"
+      >
+
+        <!-- ── Celdas desktop ── -->
+        <ng-template appTableRow let-cumplido>
+
+          <!-- Dependencia -->
+          <td class="hidden px-3 py-4 text-center lg:table-cell">
+            <span class="text-sm text-gray-700">{{ cumplido.dependencia }}</span>
+          </td>
+
+          <!-- Rubro -->
+          <td class="hidden px-3 py-4 text-center lg:table-cell">
+            <span [class]="rubroBadgeClass(cumplido.rubro)">{{ rubroLabel(cumplido.rubro) }}</span>
+          </td>
+
+          <!-- Documento -->
+          <td class="px-3 py-4 text-center">
+            <span class="tabular-nums text-sm text-gray-600">{{ cumplido.documento }}</span>
+          </td>
+
+          <!-- Nombre -->
+          <td class="px-3 py-4 text-left">
+            <span class="text-sm font-medium text-gray-900">{{ cumplido.nombreContratista }}</span>
+          </td>
+
+          <!-- Nº Contrato -->
+          <td class="px-3 py-4 text-center">
+            <span class="tabular-nums text-sm font-bold text-gray-900">{{ cumplido.numeroContrato }}</span>
+          </td>
+
+          <!-- Vigencia -->
+          <td class="hidden px-3 py-4 text-center lg:table-cell">
+            <span class="tabular-nums text-sm text-gray-600">{{ cumplido.vigencia }}</span>
+          </td>
+
+          <!-- Año -->
+          <td class="px-3 py-4 text-center">
+            <span class="tabular-nums text-sm text-gray-600">{{ cumplido.ano }}</span>
+          </td>
+
+          <!-- Mes -->
+          <td class="px-3 py-4 text-center">
+            <span class="text-sm text-gray-600">{{ cumplido.mesNombre }}</span>
+          </td>
+
+          <!-- Estado -->
+          <td class="px-3 py-4 text-center">
+            <app-estado-chip [estado]="cumplido.estado" />
+          </td>
+
+          <!-- Acciones -->
+          <td class="py-4 pl-3 pr-5">
+            <div class="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                [class]="verDetalleBtnCls"
+                (click)="abrirDetalle(cumplido)"
+                [attr.aria-label]="'HISTORICO.BTN_DETALLE_ARIA' | translate:{ nombre: cumplido.nombreContratista }"
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
+                     stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="8" cy="8" r="3"/>
+                  <path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/>
+                </svg>
+                {{ 'HISTORICO.BTN_DETALLE' | translate }}
+              </button>
+              <button
+                type="button"
+                [class]="descargarBtnCls"
+                (click)="descargarZip(cumplido)"
+                [attr.aria-label]="'HISTORICO.BTN_ZIP_ARIA' | translate:{ nombre: cumplido.nombreContratista }"
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
+                     stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 2v8m0 0l-3-3m3 3l3-3"/>
+                  <path d="M3 13h10"/>
+                </svg>
+                {{ 'HISTORICO.BTN_ZIP' | translate }}
+              </button>
+            </div>
+          </td>
+
+        </ng-template>
+
+        <!-- ── Tarjetas mobile ── -->
+        <ng-template appTableCard let-cumplido>
+          <li class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="p-4">
+
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-bold text-gray-900">{{ cumplido.nombreContratista }}</p>
+                  <p class="mt-0.5 text-xs text-gray-500">{{ cumplido.documento }}</p>
+                </div>
+                <app-estado-chip [estado]="cumplido.estado" [compact]="true" />
+              </div>
+
+              <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-gray-100 pt-3">
+                <div>
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ 'HISTORICO.CARD_CONTRATO' | translate }}</dt>
+                  <dd class="tabular-nums mt-0.5 text-xs font-bold text-gray-900">{{ cumplido.numeroContrato }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ 'HISTORICO.CARD_PERIODO' | translate }}</dt>
+                  <dd class="mt-0.5 text-xs text-gray-700">{{ cumplido.mesNombre }} {{ cumplido.ano }}</dd>
+                </div>
+                <div class="col-span-2">
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ 'HISTORICO.CARD_DEP' | translate }}</dt>
+                  <dd class="mt-0.5 text-xs text-gray-700">{{ cumplido.dependencia }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ 'HISTORICO.CARD_RUBRO' | translate }}</dt>
+                  <dd class="mt-0.5">
+                    <span [class]="rubroBadgeClass(cumplido.rubro)">{{ rubroLabel(cumplido.rubro) }}</span>
+                  </dd>
+                </div>
+              </dl>
+
+              <div class="mt-3 flex items-center justify-end gap-2">
+                <button type="button" [class]="verDetalleBtnCls" (click)="abrirDetalle(cumplido)">
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
+                       stroke="currentColor" stroke-width="2"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="8" cy="8" r="3"/>
+                    <path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/>
+                  </svg>
+                  {{ 'HISTORICO.BTN_DETALLE' | translate }}
+                </button>
+                <button type="button" [class]="descargarBtnCls" (click)="descargarZip(cumplido)">
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none"
+                       stroke="currentColor" stroke-width="2"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M8 2v8m0 0l-3-3m3 3l3-3"/>
+                    <path d="M3 13h10"/>
+                  </svg>
+                  {{ 'HISTORICO.BTN_ZIP' | translate }}
+                </button>
+              </div>
+
+            </div>
+          </li>
+        </ng-template>
+
+      </app-data-table>
+    }
+
+  </main>
+
+  <!-- ── Panel de detalle ── -->
+  <app-historico-detalle-panel
+    [item]="selectedItem()"
+    (cerrar)="cerrarDetalle()"
+  />
+
+</div>

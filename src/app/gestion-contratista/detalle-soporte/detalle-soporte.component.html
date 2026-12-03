@@ -1,0 +1,573 @@
+<!-- detalle-soporte.component.html
+     Route: /gestion-contratista/detalle-soporte/:pagoMensualId
+     Modo: editable (CD/RS) o solo lectura (PRS/AS/AP/RO) según estado.
+     Sin header crimson — el MF siempre vive dentro del Core, que provee el header fijo. -->
+
+<div class="min-h-screen bg-gray-50">
+
+<!-- ── Skeleton ── -->
+@if (cargando()) {
+  <div class="mx-auto max-w-3xl px-4 py-6 sm:px-6 animate-pulse" aria-busy="true" [attr.aria-label]="'DETALLE.ARIA_CARGANDO' | translate">
+    <div class="h-5 w-28 rounded bg-gray-200 mb-6"></div>
+    <div class="rounded-xl border border-gray-100 bg-white p-5 mb-5 shadow-sm">
+      <div class="h-4 rounded bg-gray-200 mb-2 w-full"></div>
+      <div class="h-4 rounded bg-gray-200 mb-5 w-4/5"></div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-y-4 gap-x-6 border-t border-gray-100 pt-4">
+        @for (i of [1,2,3,4]; track i) {
+          <div>
+            <div class="h-3 w-14 rounded bg-gray-200 mb-2"></div>
+            <div class="h-4 rounded bg-gray-200"></div>
+          </div>
+        }
+      </div>
+    </div>
+    <div class="h-40 rounded-xl border-2 border-dashed border-gray-200 bg-gray-100"></div>
+  </div>
+}
+
+<!-- ── Error de carga ── -->
+@else if (errorCarga()) {
+  <div class="flex flex-col items-center justify-center py-20 text-center px-4">
+    <p class="text-sm text-gray-400 mb-4">{{ 'DETALLE.ERROR_PAGO' | translate:{ id: pagoMensualId } }}</p>
+    <button [class]="backBtnCls" (click)="volver()">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12L6 8l4-4"/></svg>
+      {{ 'DETALLE.VOLVER' | translate }}
+    </button>
+  </div>
+}
+
+<!-- ── Pago no encontrado ── -->
+@else if (!pago()) {
+  <div class="flex flex-col items-center justify-center py-20 text-center px-4">
+    <p class="text-sm text-gray-400 mb-4">{{ 'DETALLE.NO_ENCONTRADO' | translate:{ id: pagoMensualId } }}</p>
+    <button [class]="backBtnCls" (click)="volver()">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12L6 8l4-4"/></svg>
+      {{ 'DETALLE.VOLVER' | translate }}
+    </button>
+  </div>
+}
+
+<!-- ── Contenido principal ── -->
+@else {
+  <main [class]="mainCls">
+
+    <!-- Botón volver — gris, al inicio del main (sin header crimson) -->
+    <div class="mb-4">
+      <button [class]="backBtnCls" (click)="volver()" [attr.aria-label]="'DETALLE.VOLVER_SOLICITUDES' | translate">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12L6 8l4-4"/></svg>
+        {{ 'DETALLE.VOLVER_SOLICITUDES' | translate }}
+      </button>
+    </div>
+
+    <!-- Título de la pantalla -->
+    <h1 class="mb-4 text-lg font-semibold text-gray-900">{{ 'DETALLE.TITULO' | translate }}</h1>
+
+    <!-- ── Resumen del contrato ── -->
+    <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm mb-5">
+      <dl class="grid grid-cols-2 md:grid-cols-4 gap-y-4 gap-x-6">
+        <div>
+          <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ 'DETALLE.LABEL_CONTRATO' | translate }}</dt>
+          <dd class="mt-1 text-sm text-gray-700 tabular-nums">{{ pago()!.NumeroContrato }}-{{ pago()!.VigenciaContrato }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ 'DETALLE.LABEL_VIGENCIA' | translate }}</dt>
+          <dd class="mt-1 text-sm text-gray-700 tabular-nums">{{ pago()!.Ano }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ 'DETALLE.LABEL_MES' | translate }}</dt>
+          <dd class="mt-1 text-sm text-gray-700">{{ mesNombre() }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ 'DETALLE.LABEL_ESTADO' | translate }}</dt>
+          <dd class="mt-1 flex items-center">
+            @if (estadoCodigo()) {
+              <app-estado-chip [estado]="estadoCodigo()" [compact]="true" />
+            } @else {
+              <span class="text-sm text-gray-400">—</span>
+            }
+          </dd>
+        </div>
+      </dl>
+    </div>
+
+    <!-- ── Banner — CD ── -->
+    @if (estadoCodigo() === 'CD') {
+      <div [class]="infoPanelCls" role="note">
+        <svg class="shrink-0 mt-0.5" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#9CA3AF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="10" cy="10" r="8"/>
+          <circle cx="10" cy="7" r="0.5" fill="#9CA3AF"/>
+          <line x1="10" y1="10" x2="10" y2="14"/>
+        </svg>
+        <p class="text-sm text-gray-600">{{ 'DETALLE.BANNER_CD' | translate }}</p>
+      </div>
+    }
+
+    <!-- ── Panel de rechazo — RS ── -->
+    @if (estadoCodigo() === 'RS') {
+      <div [class]="rsPanelCls" role="alert">
+        <div class="flex items-start gap-3">
+          <div class="shrink-0 mt-0.5">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#930E10" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9.15 3.5L2 16.5h16L10.85 3.5a1 1 0 00-1.7 0z"/>
+              <line x1="10" y1="8.5" x2="10" y2="12.5"/>
+              <circle cx="10" cy="15" r="0.5" fill="#930E10"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-[#5e0a0b] mb-1">{{ 'DETALLE.BANNER_RS_TITULO' | translate }}</p>
+            <p class="mt-2 text-xs font-medium text-[#7a0c0e]">{{ 'DETALLE.BANNER_RS_TEXTO' | translate }}</p>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- ── Panel de rechazo — RO ── -->
+    @if (estadoCodigo() === 'RO') {
+      <div [class]="roPanelCls" role="alert">
+        <div class="flex items-start gap-3">
+          <div class="shrink-0 mt-0.5">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#6B7280" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10" cy="10" r="8"/>
+              <circle cx="10" cy="7" r="0.5" fill="#6B7280"/>
+              <line x1="10" y1="10" x2="10" y2="14"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-gray-700 mb-1">{{ 'DETALLE.BANNER_RO_TITULO' | translate }}</p>
+            <p class="mt-2 text-xs text-gray-500">{{ 'DETALLE.BANNER_RO_TEXTO' | translate }}</p>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- ── Banner — PRS ── -->
+    @if (estadoCodigo() === 'PRS') {
+      <div [class]="infoPanelCls" role="status">
+        <svg class="shrink-0 mt-0.5" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#9CA3AF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="10" cy="10" r="8"/>
+          <circle cx="10" cy="7" r="0.5" fill="#9CA3AF"/>
+          <line x1="10" y1="10" x2="10" y2="14"/>
+        </svg>
+        <p class="text-sm text-gray-600">{{ 'DETALLE.BANNER_PRS' | translate }}</p>
+      </div>
+    }
+
+    <!-- ── Banner — AS ── -->
+    @if (estadoCodigo() === 'AS') {
+      <div [class]="infoPanelCls" role="status">
+        <svg class="shrink-0 mt-0.5" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#9CA3AF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="10" cy="10" r="8"/>
+          <polyline points="6.5,10 9,12.5 13.5,7.5"/>
+        </svg>
+        <p class="text-sm text-gray-600">{{ 'DETALLE.BANNER_AS' | translate }}</p>
+      </div>
+    }
+
+    <!-- ── Banner — AP ── -->
+    @if (estadoCodigo() === 'AP') {
+      <div [class]="successPanelCls" role="status">
+        <svg class="shrink-0 mt-0.5" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#218B22" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="10" cy="10" r="8"/>
+          <polyline points="6.5,10 9,12.5 13.5,7.5"/>
+        </svg>
+        <p class="text-sm font-medium text-[#218B22]">{{ 'DETALLE.BANNER_AP' | translate }}</p>
+      </div>
+    }
+
+    <!-- ── Zona de carga (modo editable: CD / RS) ── -->
+    @if (esEditable()) {
+      <section [attr.aria-label]="'DETALLE.SOPORTES' | translate" class="mb-5">
+
+        <div class="mb-4">
+          <label class="block text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1.5" for="sel-item-soporte">
+            {{ 'DETALLE.TIPO_DOC' | translate }}
+          </label>
+          <app-single-select
+            id="sel-item-soporte"
+            [options]="itemsSelector()"
+            [value]="itemSeleccionado()"
+            [placeholder]="'DETALLE.SEL_ITEM' | translate"
+            (valueChange)="setItem($event)"
+          />
+        </div>
+
+        @if (itemSeleccionado()) {
+
+          @if (esInforme()) {
+            <div class="flex items-start gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
+              <div class="shrink-0 mt-0.5">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#6B7280" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 4h8l4 4v8a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z"/>
+                  <polyline points="12,4 12,8 16,8"/>
+                  <line x1="7" y1="11" x2="13" y2="11"/>
+                  <line x1="7" y1="13.5" x2="10" y2="13.5"/>
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-gray-700 mb-0.5">{{ 'DETALLE.INFORME_TITULO' | translate }}</p>
+                <p class="text-sm text-gray-500">{{ 'DETALLE.INFORME_DESC' | translate }}</p>
+              </div>
+            </div>
+
+          } @else {
+
+            <h2 id="upload-heading" class="text-sm font-semibold text-gray-900 mb-3">
+              @if (estadoCodigo() === 'RS') {
+                {{ 'DETALLE.SOPORTES_CORREGIDOS' | translate }}
+              } @else {
+                {{ 'DETALLE.SOPORTES' | translate }}
+              }
+            </h2>
+
+            <input
+              #fileInput
+              type="file"
+              accept="application/pdf,.pdf"
+              [attr.multiple]="itemSeleccionado() === 'OTRAS' ? true : null"
+              class="sr-only"
+              (change)="onFileSelect($event)"
+              aria-hidden="true"
+              tabindex="-1"
+            />
+
+            <div
+              [class]="dropZoneCls()"
+              (dragover)="onDragOver($event)"
+              (dragleave)="onDragLeave($event)"
+              (drop)="onDrop($event)"
+              (click)="dispararFileInput()"
+              (keydown)="activateFileInput($event)"
+              role="button"
+              tabindex="0"
+              [attr.aria-label]="'DETALLE.DROPZONE_ARIA' | translate"
+            >
+              <div class="pointer-events-none">
+                <svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+                  <rect width="44" height="44" rx="10" fill="#f3f4f6"/>
+                  <path d="M14 10h12l8 8v17a2 2 0 01-2 2H14a2 2 0 01-2-2V12a2 2 0 012-2z" stroke="#d1d5db" stroke-width="1.5" fill="white" stroke-linecap="round" stroke-linejoin="round"/>
+                  <polyline points="26,10 26,18 34,18" stroke="#d1d5db" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                  <text x="15" y="32" font-family="Manrope, system-ui, sans-serif" font-size="7.5" font-weight="700" fill="#9ca3af" letter-spacing="0.06em">PDF</text>
+                </svg>
+              </div>
+              <div class="pointer-events-none">
+                <p class="text-sm font-medium text-gray-700">
+                  {{ 'DETALLE.DROPZONE_TEXTO' | translate }}
+                  <span class="text-[#731514] underline underline-offset-2">{{ 'DETALLE.DROPZONE_CLICK' | translate }}</span>
+                </p>
+                <p class="mt-1 text-xs text-gray-400">
+                  {{ 'DETALLE.DROPZONE_SOLO_PDF' | translate }}
+                  <span class="text-gray-300 mx-1">·</span>
+                  {{ 'DETALLE.DROPZONE_MAX_MB' | translate }}
+                  @if (itemSeleccionado() !== 'OTRAS') {
+                    <span class="text-gray-300 mx-1">·</span>
+                    {{ 'DETALLE.DROPZONE_MAX_ARCH' | translate }}
+                  }
+                </p>
+              </div>
+            </div>
+
+            @if (archivosStaged().length > 0) {
+              <ul class="mt-3 space-y-2" [attr.aria-label]="'DETALLE.STAGED_ARIA' | translate">
+                @for (f of archivosStaged(); track f.id) {
+                  <li
+                    class="rounded-lg border bg-white px-3 py-2.5 transition-colors duration-100"
+                    [class.border-red-200]="!!f.error"
+                    [class.bg-red-50]="!!f.error"
+                    [class.border-green-200]="!f.error && !!f.soporteId"
+                    [class.border-gray-200]="!f.error && !f.soporteId"
+                  >
+                    <!-- item type label -->
+                    @if (itemLabels()[f.itemCodigoAbreviacion]) {
+                      <p class="text-[10px] font-semibold uppercase tracking-wide text-gray-400 mb-1.5">{{ itemLabels()[f.itemCodigoAbreviacion] }}</p>
+                    }
+                    <!-- fila: icono + nombre + estado + acciones -->
+                    <div class="flex items-center gap-3">
+                      @if (f.uploading) {
+                        <svg class="shrink-0 animate-spin text-gray-400" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 2a10 10 0 0110 10"/></svg>
+                      } @else if (f.soporteId && !f.error) {
+                        <svg class="shrink-0 text-green-500" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><polyline points="5.5,8 7,9.5 10.5,6"/></svg>
+                      } @else {
+                        <svg
+                          class="shrink-0"
+                          [class]="f.error ? 'text-red-400' : 'text-gray-400'"
+                          width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                          stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                        >
+                          <path d="M9 2H4a1 1 0 00-1 1v10a1 1 0 001 1h8a1 1 0 001-1V6L9 2z"/>
+                          <polyline points="9,2 9,6 13,6"/>
+                        </svg>
+                      }
+                      <div class="min-w-0 flex-1">
+                        <p class="text-xs font-medium text-gray-800 truncate">{{ f.nombre }}</p>
+                        @if (f.error) {
+                          <p class="text-xs text-red-500 mt-0.5" role="alert">{{ f.error }}</p>
+                        } @else if (f.uploading) {
+                          <p class="text-xs text-gray-400 mt-0.5">{{ 'DETALLE.SUBIENDO' | translate }}</p>
+                        } @else if (f.soporteId) {
+                          <p class="text-xs text-green-600 mt-0.5">{{ 'DETALLE.GUARDADO' | translate }}</p>
+                        } @else {
+                          <p class="text-xs text-gray-400 mt-0.5">{{ f.sizeMB.toFixed(1) }} MB</p>
+                        }
+                      </div>
+                      @if (!f.error && !f.uploading) {
+                        <button
+                          type="button"
+                          class="shrink-0 rounded text-xs font-medium text-[#731514] hover:text-[#5e1212] hover:underline underline-offset-2 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#731514]"
+                          (click)="verArchivoLocal(f)"
+                          [attr.aria-label]="('SOPORTES_PANEL.VER' | translate) + ' ' + f.nombre"
+                        >
+                          {{ 'SOPORTES_PANEL.VER' | translate }}
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="shrink-0 rounded p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#731514]"
+                        (click)="removeFile(f)"
+                        [attr.aria-label]="'Quitar ' + f.nombre"
+                      >
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                          <line x1="2" y1="2" x2="10" y2="10"/>
+                          <line x1="10" y1="2" x2="2" y2="10"/>
+                        </svg>
+                      </button>
+                    </div>
+                    <!-- observación -->
+                    @if (!f.error) {
+                      @if (f.soporteId && obsGuardada()[f.docCrudId!]) {
+                        <!-- read-only: obs captured at upload or saved manually -->
+                        <p class="mt-2 text-xs text-gray-500">
+                          <span class="font-semibold">{{ 'DETALLE.OBS_LABEL' | translate }}</span> {{ obsGuardada()[f.docCrudId!] }}
+                        </p>
+                      } @else if (f.soporteId && f.docCrudId) {
+                        <!-- uploaded with no obs yet — allow adding -->
+                        <div class="mt-2 flex items-start gap-2">
+                          <textarea
+                            rows="1"
+                            class="min-w-0 flex-1 rounded border border-gray-200 bg-gray-50 px-2 py-1 text-xs text-gray-600 placeholder-gray-300 resize-none focus:outline-none focus:ring-1 focus:ring-[#731514]/30 focus:border-[#731514]/40"
+                            [placeholder]="'DETALLE.OBS_PLACEHOLDER' | translate"
+                            [value]="obsEditLocal()[f.docCrudId] ?? ''"
+                            (input)="setObsEditLocal(f.docCrudId, $any($event.target).value)"
+                            [attr.aria-label]="'Observación para ' + f.nombre"
+                          ></textarea>
+                          <button
+                            type="button"
+                            class="shrink-0 rounded border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors duration-150 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                            (click)="guardarObs(f.docCrudId)"
+                            [disabled]="!obsEditLocal()[f.docCrudId] || obsSaving()[f.docCrudId]"
+                          >
+                            @if (obsSaving()[f.docCrudId]) { {{ 'DETALLE.OBS_GUARDANDO' | translate }} } @else { {{ 'DETALLE.OBS_GUARDAR' | translate }} }
+                          </button>
+                        </div>
+                        @if (obsSaved()[f.docCrudId]) {
+                          <p class="mt-1 text-xs text-green-600">{{ 'DETALLE.OBS_GUARDADA' | translate }}</p>
+                        }
+                        @if (obsErr()[f.docCrudId]) {
+                          <p class="mt-1 text-xs text-red-500">{{ obsErr()[f.docCrudId] }}</p>
+                        }
+                      } @else if (!f.soporteId) {
+                        <!-- still uploading — editable textarea captured at upload time -->
+                        <textarea
+                          rows="1"
+                          class="mt-2 w-full rounded border border-gray-200 bg-gray-50 px-2 py-1 text-xs text-gray-600 placeholder-gray-300 resize-none focus:outline-none focus:ring-1 focus:ring-[#731514]/30 focus:border-[#731514]/40"
+                          [placeholder]="'DETALLE.OBS_SUBIDA_PLACEHOLDER' | translate"
+                          [value]="f.obs"
+                          (input)="setObsArchivo(f, $any($event.target).value)"
+                          [attr.aria-label]="'Observación para ' + f.nombre"
+                        ></textarea>
+                      }
+                    }
+                  </li>
+                }
+              </ul>
+            }
+
+          }
+        }
+
+      </section>
+    }
+
+    <!-- ── Documentos enviados ── -->
+    @if (documentosCargando()) {
+      <div class="flex items-center gap-2 py-4 text-sm text-gray-400">
+        <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 2a10 10 0 0110 10"/>
+        </svg>
+        {{ 'DETALLE.DOCS_CARGANDO' | translate }}
+      </div>
+    } @else if (documentosError()) {
+      <p class="text-sm text-gray-400 mb-5">{{ 'DETALLE.DOCS_ERROR' | translate }}</p>
+    } @else if (documentos().length > 0) {
+      <section aria-labelledby="docs-heading" class="mb-5">
+        <h2 id="docs-heading" class="text-sm font-semibold text-gray-900 mb-3">{{ 'DETALLE.DOCS_CARGADOS' | translate }}</h2>
+        <ul class="space-y-2">
+          @for (doc of documentos(); track doc.Documento.Id) {
+            <li
+              class="rounded-xl border bg-white px-4 py-3 shadow-sm"
+              [class.border-gray-200]="!(estadoCodigo() === 'RS' || estadoCodigo() === 'RO') || !obsGuardada()[doc.Documento.Id]"
+              [class.border-amber-300]="(estadoCodigo() === 'RS' || estadoCodigo() === 'RO') && !!obsGuardada()[doc.Documento.Id]"
+            >
+              <div class="flex items-center gap-3">
+                <svg class="shrink-0 text-gray-400" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 2H4a1 1 0 00-1 1v10a1 1 0 001 1h8a1 1 0 001-1V6L9 2z"/>
+                  <polyline points="9,2 9,6 13,6"/>
+                </svg>
+                <span class="min-w-0 flex-1 truncate text-sm text-gray-700">{{ doc.Documento.Nombre }}</span>
+                <span class="shrink-0 text-xs text-gray-400">{{ doc.Documento.FechaCreacion | slice:0:10 }}</span>
+                <button
+                  type="button"
+                  class="shrink-0 rounded text-xs font-medium text-[#731514] hover:text-[#5e1212] hover:underline underline-offset-2 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#731514] disabled:text-gray-300 disabled:cursor-not-allowed disabled:no-underline"
+                  (click)="verDocumento(doc)"
+                  [disabled]="!doc.Archivo?.file"
+                  [attr.aria-label]="('SOPORTES_PANEL.VER' | translate) + ' ' + doc.Documento.Nombre"
+                >
+                  {{ 'SOPORTES_PANEL.VER' | translate }}
+                </button>
+                @if (esEditable()) {
+                  <button
+                    type="button"
+                    class="shrink-0 rounded p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#731514] disabled:opacity-40 disabled:cursor-not-allowed"
+                    (click)="borrarDocumento(doc)"
+                    [disabled]="!!deletingDoc()[doc.Documento.Id]"
+                    [attr.aria-label]="'Eliminar ' + doc.Documento.Nombre"
+                  >
+                    @if (deletingDoc()[doc.Documento.Id]) {
+                      <svg class="animate-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 2a10 10 0 0110 10"/></svg>
+                    } @else {
+                      <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="1,3 13,3"/><path d="M5 3V2h4v1"/><path d="M2 3l1 9a1 1 0 001 1h6a1 1 0 001-1l1-9"/>
+                        <line x1="5.5" y1="6" x2="5.5" y2="10"/><line x1="8.5" y1="6" x2="8.5" y2="10"/>
+                      </svg>
+                    }
+                  </button>
+                }
+              </div>
+              <!-- obs: read-only if exists, editable if empty and state is editable -->
+              @if (obsGuardada()[doc.Documento.Id]) {
+                <p
+                  class="mt-2 text-xs leading-relaxed"
+                  [class.text-amber-800]="estadoCodigo() === 'RS' || estadoCodigo() === 'RO'"
+                  [class.text-gray-500]="estadoCodigo() !== 'RS' && estadoCodigo() !== 'RO'"
+                >
+                  <span class="font-semibold">{{ 'DETALLE.OBS_LABEL' | translate }}</span> {{ obsGuardada()[doc.Documento.Id] }}
+                </p>
+              } @else if (esEditable()) {
+                <div class="mt-2 flex items-start gap-2">
+                  <textarea
+                    rows="1"
+                    class="min-w-0 flex-1 rounded border border-gray-200 bg-gray-50 px-2 py-1 text-xs text-gray-600 placeholder-gray-300 resize-none focus:outline-none focus:ring-1 focus:ring-[#731514]/30 focus:border-[#731514]/40"
+                    [placeholder]="'DETALLE.OBS_PLACEHOLDER' | translate"
+                    [value]="obsEditLocal()[doc.Documento.Id] ?? ''"
+                    (input)="setObsEditLocal(doc.Documento.Id, $any($event.target).value)"
+                    [attr.aria-label]="'DETALLE.OBS_DOC_ARIA' | translate:{ nombre: doc.Documento.Nombre }"
+                  ></textarea>
+                  <button
+                    type="button"
+                    class="shrink-0 rounded border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors duration-150 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                    (click)="guardarObs(doc.Documento.Id)"
+                    [disabled]="!obsEditLocal()[doc.Documento.Id] || obsSaving()[doc.Documento.Id]"
+                  >
+                    @if (obsSaving()[doc.Documento.Id]) { {{ 'DETALLE.OBS_GUARDANDO' | translate }} } @else { {{ 'DETALLE.OBS_GUARDAR' | translate }} }
+                  </button>
+                </div>
+                @if (obsSaved()[doc.Documento.Id]) {
+                  <p class="mt-1 text-xs text-green-600">{{ 'DETALLE.OBS_GUARDADA' | translate }}</p>
+                }
+                @if (obsErr()[doc.Documento.Id]) {
+                  <p class="mt-1 text-xs text-red-500">{{ obsErr()[doc.Documento.Id] }}</p>
+                }
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    } @else if (!esEditable()) {
+      <p class="text-sm text-gray-400 mb-5">{{ 'DETALLE.DOCS_SIN' | translate }}</p>
+    }
+
+    <!-- ── Período de carga cerrado ── -->
+    @if (periodoCerrado()) {
+      <div class="flex items-start gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 mb-5" role="alert">
+        <svg class="mt-0.5 shrink-0 text-orange-500" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="8" cy="8" r="6"/><path d="M8 5v3M8 11v.01"/>
+        </svg>
+        <p class="text-sm text-orange-800">{{ periodoCerrado() }}</p>
+      </div>
+    }
+
+    <!-- ── Banner de error de envío ── -->
+    @if (envioError()) {
+      <div class="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 mb-5" role="alert">
+        <svg class="mt-0.5 shrink-0 text-red-500" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="8" cy="8" r="6"/><path d="M8 5v3M8 11v.01"/>
+        </svg>
+        <p class="text-sm text-red-800">{{ envioError() }}</p>
+      </div>
+    }
+
+    <!-- ── Barra de acciones (solo modo editable) ── -->
+    @if (esEditable()) {
+      <div
+        class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 border-t border-gray-100 pt-5 pb-6"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        <button type="button" [class]="ghostBtnCls" (click)="volver()">{{ 'DETALLE.CANCELAR' | translate }}</button>
+
+        @if (esInforme()) {
+          <button type="button" [class]="ghostBtnCls" (click)="verInforme()" [attr.aria-label]="'DETALLE.IR_INFORME' | translate">
+            {{ 'DETALLE.IR_INFORME' | translate }}
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
+          </button>
+        }
+        <button
+          type="button"
+          [class]="primaryBtnCls"
+          [disabled]="!puedeEnviar()"
+          [attr.aria-disabled]="!puedeEnviar()"
+          (click)="enviarARevision()"
+        >
+          @if (enviando()) {
+            <svg class="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 2a10 10 0 0110 10"/></svg>
+            {{ 'DETALLE.ENVIANDO' | translate }}
+          } @else {
+            {{ 'DETALLE.ENVIAR_REVISION' | translate }}
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
+          }
+        </button>
+      </div>
+    }
+
+  </main>
+
+  <app-confirm-dialog />
+}
+
+<!-- ── Visor de documento (PDF en iframe) ── -->
+@if (visorDocAbierto()) {
+  <div
+    class="fixed inset-0 z-50 flex flex-col"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="'DETALLE.VISOR_ARIA' | translate"
+  >
+    <div class="flex shrink-0 items-center justify-between gap-4 border-b border-gray-200 bg-white px-4 py-3 shadow-sm">
+      <span class="text-sm font-semibold text-gray-900">{{ 'DETALLE.VISOR_TITULO' | translate }}</span>
+      <button
+        type="button"
+        [class]="ghostBtnCls"
+        (click)="cerrarVisorDoc()"
+        [attr.aria-label]="'DETALLE.VISOR_CERRAR_ARIA' | translate"
+      >
+        {{ 'DETALLE.VISOR_CERRAR' | translate }}
+      </button>
+    </div>
+    <iframe
+      class="min-h-0 w-full flex-1 border-0 bg-gray-100"
+      [src]="visorDocUrl()"
+      [title]="'DETALLE.VISOR_ARIA' | translate"
+    ></iframe>
+  </div>
+}
+
+</div>

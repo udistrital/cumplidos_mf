@@ -1,0 +1,447 @@
+<div class="min-h-screen bg-gray-50">
+  <main [class]="mainCls">
+
+    <!-- ── Loading dependencias ── -->
+    @if (loadingDeps()) {
+      <div class="flex items-center justify-center py-20">
+        <div class="h-8 w-8 animate-spin rounded-full border-4 border-gray-200 border-t-[#731514]" role="status" [attr.aria-label]="'PARAM.ARIA_CARGANDO' | translate"></div>
+      </div>
+    } @else if (depsLoadError()) {
+      <div class="rounded-xl border border-red-200 bg-red-50 px-5 py-8 text-center">
+        <p class="text-sm font-semibold text-red-700">{{ depsLoadError() }}</p>
+      </div>
+    } @else {
+
+      <!-- ── Selector de dependencia (solo si >1) ── -->
+      @if (dependencias().length > 1) {
+        <div class="mb-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <label [class]="labelCls" for="sel-dep">{{ 'PARAM.LABEL_DEP' | translate }}</label>
+          <select
+            id="sel-dep"
+            [class]="selectCls"
+            [value]="selectedDepCodigo()"
+            (change)="onDepChange($any($event.target).value)"
+          >
+            <option value="">{{ 'PARAM.SEL_DEP' | translate }}</option>
+            @for (dep of dependencias(); track dep.Codigo) {
+              <option [value]="dep.Codigo">{{ dep.Nombre }}</option>
+            }
+          </select>
+        </div>
+      }
+
+      <!-- ── Contenido principal (solo si hay dependencia seleccionada) ── -->
+      @if (selectedDepCodigo()) {
+
+        <!-- ── Sección superior: ayuda (1/3) + formulario (2/3) ── -->
+        <div class="mb-6 grid gap-6 lg:grid-cols-3">
+
+          <!-- ── Columna izquierda: tarjeta de ayuda contextual ── -->
+          <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm lg:col-span-1">
+            <h2 class="mb-4 text-sm font-semibold text-gray-700">{{ 'PARAM.COMO_FUNCIONA' | translate }}</h2>
+
+            <!-- Sin límite -->
+            <div class="mb-4">
+              <div class="mb-2 flex items-center gap-2">
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gray-100">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none"
+                       stroke="#6B7280" stroke-width="2" stroke-linecap="round"
+                       stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="5" cy="8" r="3"/><circle cx="11" cy="8" r="3"/>
+                    <path d="M8 6v0M8 10v0"/>
+                  </svg>
+                </span>
+                <span class="text-sm font-semibold text-gray-900">{{ 'PARAM.SIN_LIMITE_TITULO' | translate }}</span>
+              </div>
+              <p class="text-sm text-gray-500 leading-relaxed">
+                {{ 'PARAM.SIN_LIMITE_DESC' | translate }}
+              </p>
+            </div>
+
+            <div class="mb-4 border-t border-gray-100"></div>
+
+            <!-- Período -->
+            <div class="mb-4">
+              <div class="mb-2 flex items-center gap-2">
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#731514]/8">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none"
+                       stroke="#731514" stroke-width="2" stroke-linecap="round"
+                       stroke-linejoin="round" aria-hidden="true">
+                    <rect x="2" y="3" width="12" height="11" rx="1.5"/>
+                    <path d="M5 2v2M11 2v2M2 7h12"/>
+                  </svg>
+                </span>
+                <span class="text-sm font-semibold text-gray-900">{{ 'PARAM.PERIODO_TITULO' | translate }}</span>
+              </div>
+              <p class="text-sm text-gray-500 leading-relaxed">
+                {{ 'PARAM.PERIODO_DESC' | translate }}
+              </p>
+            </div>
+
+            <div class="border-t border-gray-100 pt-4">
+              <p class="text-xs text-gray-400 leading-relaxed">
+                {{ 'PARAM.NOTA' | translate }}
+              </p>
+            </div>
+          </section>
+
+          <!-- ── Columna derecha: selector mes/año + panel de configuración ── -->
+          <div class="space-y-5 lg:col-span-2">
+
+            <!-- Selector de mes y año -->
+            <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+              <h2 class="mb-4 text-sm font-semibold text-gray-700">{{ 'PARAM.SEL_MES_ANIO' | translate }}</h2>
+
+              <div class="flex flex-wrap items-end gap-4">
+
+                <!-- Año -->
+                <div class="w-32">
+                  <label [class]="labelCls" for="sel-anio">{{ 'PARAM.LABEL_ANIO' | translate }}</label>
+                  <select
+                    id="sel-anio"
+                    [class]="selectCls"
+                    [value]="selectedAnio()"
+                    (change)="selectedAnio.set($any($event.target).value); mostrar.set(false)"
+                  >
+                    <option value="" disabled>{{ 'PARAM.LABEL_ANIO' | translate }}</option>
+                    @for (anio of anios; track anio) {
+                      <option [value]="anio">{{ anio }}</option>
+                    }
+                  </select>
+                </div>
+
+                <!-- Mes -->
+                <div class="w-44">
+                  <label [class]="labelCls" for="sel-mes">{{ 'PARAM.LABEL_MES' | translate }}</label>
+                  <select
+                    id="sel-mes"
+                    [class]="selectCls"
+                    [value]="selectedMes()"
+                    (change)="selectedMes.set($any($event.target).value); mostrar.set(false)"
+                  >
+                    <option value="" disabled>{{ 'PARAM.LABEL_MES' | translate }}</option>
+                    @for (m of meses(); track m.value) {
+                      <option [value]="m.value">{{ m.label }}</option>
+                    }
+                  </select>
+                </div>
+
+                <!-- Botón cargar -->
+                <button
+                  type="button"
+                  [class]="cargarBtnCls"
+                  [disabled]="!puedeCargar()"
+                  (click)="cargarFechas()"
+                >
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none"
+                       stroke="currentColor" stroke-width="2"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="6.5" cy="6.5" r="4.5"/>
+                    <path d="M11.5 11.5l2.5 2.5"/>
+                  </svg>
+                  {{ 'PARAM.BTN_CARGAR' | translate }}
+                </button>
+
+              </div>
+            </section>
+
+            <!-- ── Panel de configuración ── -->
+            @if (mostrar()) {
+              <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+
+                <!-- Encabezado -->
+                <div class="mb-5 flex items-center justify-between">
+                  <div>
+                    <h2 class="text-sm font-semibold text-gray-700">
+                      {{ 'PARAM.CONFIG_TITULO' | translate }}
+                      <span class="text-gray-900">{{ selMesLabel() }} {{ selAnioLabel() }}</span>
+                    </h2>
+                    @if (fechaExiste()) {
+                      <p class="mt-0.5 text-xs text-gray-400">{{ 'PARAM.REGISTRO_EXISTE' | translate }}</p>
+                    } @else {
+                      <p class="mt-0.5 text-xs text-gray-400">{{ 'PARAM.REGISTRO_NUEVO' | translate }}</p>
+                    }
+                  </div>
+                </div>
+
+                <!-- Opciones: Sin límite / Período -->
+                <div class="mb-5 grid grid-cols-2 gap-4">
+
+                  <!-- Sin límite -->
+                  <button
+                    type="button"
+                    [class]="opcion() === 'no_periodo' ? opcionActivaCls : opcionInactivaCls"
+                    (click)="opcion.set('no_periodo'); formError.set(null); guardadoOk.set(false); saveError.set(null)"
+                  >
+                    <span class="mb-2 flex h-8 w-8 items-center justify-center rounded-lg"
+                          [class]="opcion() === 'no_periodo' ? 'bg-[#731514]/10' : 'bg-gray-100'">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"
+                           stroke="currentColor" stroke-width="2"
+                           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="5" cy="8" r="3"/><circle cx="11" cy="8" r="3"/>
+                        <path d="M8 6v0M8 10v0"/>
+                      </svg>
+                    </span>
+                    <span [class]="opcion() === 'no_periodo' ? 'text-sm font-semibold text-[#731514]' : 'text-sm font-semibold text-gray-900'">
+                      {{ 'PARAM.OPC_SIN_LIMITE' | translate }}
+                    </span>
+                    <span class="mt-0.5 text-xs text-gray-500">{{ 'PARAM.OPC_SIN_LIMITE_DESC' | translate }}</span>
+                  </button>
+
+                  <!-- Período -->
+                  <button
+                    type="button"
+                    [class]="opcion() === 'periodo' ? opcionActivaCls : opcionInactivaCls"
+                    (click)="opcion.set('periodo'); formError.set(null); guardadoOk.set(false); saveError.set(null)"
+                  >
+                    <span class="mb-2 flex h-8 w-8 items-center justify-center rounded-lg"
+                          [class]="opcion() === 'periodo' ? 'bg-[#731514]/10' : 'bg-gray-100'">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"
+                           stroke="currentColor" stroke-width="2"
+                           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="2" y="3" width="12" height="11" rx="1.5"/>
+                        <path d="M5 2v2M11 2v2M2 7h12"/>
+                      </svg>
+                    </span>
+                    <span [class]="opcion() === 'periodo' ? 'text-sm font-semibold text-[#731514]' : 'text-sm font-semibold text-gray-900'">
+                      {{ 'PARAM.OPC_PERIODO' | translate }}
+                    </span>
+                    <span class="mt-0.5 text-xs text-gray-500">{{ 'PARAM.OPC_PERIODO_DESC' | translate }}</span>
+                  </button>
+
+                </div>
+
+                <!-- Fechas y horas (solo si opción = período) -->
+                @if (opcion() === 'periodo') {
+                  <div class="mb-5 grid grid-cols-2 gap-4">
+                    <!-- Inicio -->
+                    <div class="space-y-2">
+                      <div>
+                        <label [class]="labelCls" for="fecha-inicio">{{ 'PARAM.FECHA_INICIO' | translate }}</label>
+                        <input
+                          id="fecha-inicio"
+                          type="date"
+                          [class]="inputCls"
+                          [value]="fechaInicio()"
+                          (change)="fechaInicio.set($any($event.target).value); formError.set(null); guardadoOk.set(false)"
+                        />
+                      </div>
+                      <div>
+                        <label [class]="labelCls" for="hora-inicio">{{ 'PARAM.HORA_INICIO' | translate }}</label>
+                        <input
+                          id="hora-inicio"
+                          type="time"
+                          [class]="inputCls"
+                          [value]="horaInicio()"
+                          (change)="horaInicio.set($any($event.target).value); formError.set(null); guardadoOk.set(false)"
+                        />
+                      </div>
+                    </div>
+                    <!-- Fin -->
+                    <div class="space-y-2">
+                      <div>
+                        <label [class]="labelCls" for="fecha-fin">{{ 'PARAM.FECHA_FIN' | translate }}</label>
+                        <input
+                          id="fecha-fin"
+                          type="date"
+                          [class]="inputCls"
+                          [value]="fechaFin()"
+                          (change)="fechaFin.set($any($event.target).value); formError.set(null); guardadoOk.set(false)"
+                        />
+                      </div>
+                      <div>
+                        <label [class]="labelCls" for="hora-fin">{{ 'PARAM.HORA_FIN' | translate }}</label>
+                        <input
+                          id="hora-fin"
+                          type="time"
+                          [class]="inputCls"
+                          [value]="horaFin()"
+                          (change)="horaFin.set($any($event.target).value); formError.set(null); guardadoOk.set(false)"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                }
+
+                <!-- Feedback -->
+                @if (formError()) {
+                  <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+                    {{ formError() }}
+                  </p>
+                }
+                @if (saveError()) {
+                  <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+                    {{ saveError() }}
+                  </p>
+                }
+                @if (guardadoOk()) {
+                  <p class="mb-4 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700" role="status">
+                    {{ 'PARAM.GUARDADO_OK' | translate }}
+                  </p>
+                }
+
+                <!-- Botón guardar -->
+                @if (opcion()) {
+                  <div class="flex justify-end">
+                    <button
+                      type="button"
+                      [class]="guardarBtnCls"
+                      [disabled]="saving()"
+                      (click)="guardarFechas()"
+                    >
+                      @if (saving()) {
+                        <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-[#731514]"></span>
+                        {{ 'PARAM.GUARDANDO' | translate }}
+                      } @else {
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="none"
+                             stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M13 2H5a1 1 0 00-1 1v10a1 1 0 001 1h8a1 1 0 001-1V5l-3-3z"/>
+                          <path d="M9 2v3a1 1 0 01-1 1H5"/>
+                          <rect x="5" y="9" width="3.5" height="4"/>
+                        </svg>
+                        {{ 'PARAM.BTN_GUARDAR' | translate }}
+                      }
+                    </button>
+                  </div>
+                }
+
+              </section>
+            }
+
+          </div>
+        </div>
+
+        <!-- ── Tabla de parametrizaciones ── -->
+        <section class="rounded-xl border border-gray-200 bg-white shadow-sm">
+
+          <div class="border-b border-gray-100 px-5 py-4">
+            <h2 class="text-sm font-semibold text-gray-700">{{ 'PARAM.TABLA_TITULO' | translate }}</h2>
+            <p class="mt-0.5 text-xs text-gray-400">{{ selectedDepNombre() }}</p>
+          </div>
+
+          @if (loadingParams()) {
+            <div class="flex items-center justify-center py-10">
+              <div class="h-6 w-6 animate-spin rounded-full border-4 border-gray-200 border-t-[#731514]" role="status" [attr.aria-label]="'PARAM.ARIA_CARGANDO' | translate"></div>
+            </div>
+          } @else if (fechasVista().length === 0) {
+            <div class="px-5 py-10 text-center">
+              <p class="text-sm text-gray-400">{{ 'PARAM.TABLA_VACIA' | translate }}</p>
+            </div>
+          } @else {
+
+            <app-data-table
+              [columns]="tableColumns()"
+              [rows]="fechasVistaFiltradas()"
+              [loading]="false"
+              [skeletonRows]="5"
+              [ariaLabel]="'PARAM.ARIA_TABLA' | translate"
+              [sortColumn]="sortColumn()"
+              [sortDirection]="sortDirection()"
+              [filterValues]="colFilterValues()"
+              [footerText]="footerText()"
+              (sortChange)="sortBy($event)"
+              (filterChange)="onColFilterChange($event)"
+            >
+
+              <!-- ── Celdas desktop ── -->
+              <ng-template appTableRow let-f>
+
+                <!-- Año -->
+                <td class="py-3.5 px-4 text-center">
+                  <span class="tabular-nums text-sm font-semibold text-gray-900">{{ f.anio }}</span>
+                </td>
+
+                <!-- Mes -->
+                <td class="px-3 py-3.5 text-center">
+                  <span class="text-sm text-gray-700">{{ f.mesNombre }}</span>
+                </td>
+
+                <!-- Tipo -->
+                <td class="px-3 py-3.5 text-center">
+                  @if (f.tipo === 'no_periodo') {
+                    <span [class]="tipoBadgeSinLimiteCls">{{ 'PARAM.BADGE_SIN_LIMITE' | translate }}</span>
+                  } @else {
+                    <span [class]="tipoBadgePeriodoCls">{{ 'PARAM.BADGE_PERIODO' | translate }}</span>
+                  }
+                </td>
+
+                <!-- Desde -->
+                <td class="px-3 py-3.5 text-center">
+                  <span class="tabular-nums text-sm text-gray-600">{{ fmtDateTime(f.fechaInicioIso) }}</span>
+                </td>
+
+                <!-- Hasta -->
+                <td class="px-3 py-3.5 text-center">
+                  <span class="tabular-nums text-sm text-gray-600">{{ fmtDateTime(f.fechaFinIso) }}</span>
+                </td>
+
+                <!-- Acción -->
+                <td class="py-3.5 pr-5 text-center">
+                  <button
+                    type="button"
+                    [class]="editarFilaBtnCls"
+                    (click)="cargarDesdeTabla(f)"
+                    [attr.aria-label]="'PARAM.BTN_EDITAR_ARIA' | translate:{ mes: f.mesNombre, anio: f.anio }"
+                  >
+                    <svg width="11" height="11" viewBox="0 0 16 16" fill="none"
+                         stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M10 2l4 4-8 8H2v-4l8-8z"/>
+                    </svg>
+                    {{ 'PARAM.BTN_EDITAR' | translate }}
+                  </button>
+                </td>
+
+              </ng-template>
+
+              <!-- ── Tarjetas mobile ── -->
+              <ng-template appTableCard let-f>
+                <li class="px-4 py-4">
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                      <p class="text-sm font-semibold text-gray-900">{{ f.mesNombre }} {{ f.anio }}</p>
+                      <div class="mt-1">
+                        @if (f.tipo === 'no_periodo') {
+                          <span [class]="tipoBadgeSinLimiteCls">{{ 'PARAM.BADGE_SIN_LIMITE' | translate }}</span>
+                        } @else {
+                          <span [class]="tipoBadgePeriodoCls">{{ 'PARAM.BADGE_PERIODO' | translate }}</span>
+                        }
+                      </div>
+                      @if (f.tipo === 'periodo') {
+                        <p class="mt-1.5 text-xs text-gray-500">
+                          {{ fmtDateTime(f.fechaInicioIso) }} → {{ fmtDateTime(f.fechaFinIso) }}
+                        </p>
+                      }
+                    </div>
+                    <button
+                      type="button"
+                      [class]="editarFilaBtnCls"
+                      (click)="cargarDesdeTabla(f)"
+                    >
+                      <svg width="11" height="11" viewBox="0 0 16 16" fill="none"
+                           stroke="currentColor" stroke-width="2"
+                           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M10 2l4 4-8 8H2v-4l8-8z"/>
+                      </svg>
+                      {{ 'PARAM.BTN_EDITAR' | translate }}
+                    </button>
+                  </div>
+                </li>
+              </ng-template>
+
+            </app-data-table>
+
+          }
+        </section>
+
+      } @else if (dependencias().length > 1) {
+        <!-- No dep selected yet -->
+        <div class="rounded-xl border border-gray-100 bg-white px-5 py-12 text-center shadow-sm">
+          <p class="text-sm text-gray-400">{{ 'PARAM.PLACEHOLDER_DEP' | translate }}</p>
+        </div>
+      }
+
+    }
+  </main>
+</div>
