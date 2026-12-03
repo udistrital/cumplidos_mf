@@ -7,12 +7,14 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { catchError, of } from 'rxjs';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { EstadoChipComponent } from '../shared/estado-chip.component';
 import { CumplidosMidService } from '../services/cumplidos-mid.service';
-import { extractData } from '../utils/api.util';
+import { extractData, corregirDesfaseCRUD } from '../utils/api.util';
 
 export interface CumplidoHistoricoItem {
   pagoMensualId: number;
@@ -58,10 +60,11 @@ interface Soporte {
 function formatFecha(iso: string): string {
   if (!iso) return '—';
   try {
-    return new Date(iso).toLocaleDateString('es-CO', {
+    return new Date(corregirDesfaseCRUD(iso)!).toLocaleDateString('es-CO', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
+      timeZone: 'UTC',
     });
   } catch {
     return iso;
@@ -71,7 +74,7 @@ function formatFecha(iso: string): string {
 @Component({
   selector: 'app-historico-detalle-panel',
   standalone: true,
-  imports: [EstadoChipComponent],
+  imports: [EstadoChipComponent, TranslateModule],
   template: `
     @if (abierto()) {
       <div
@@ -86,7 +89,7 @@ function formatFecha(iso: string): string {
       [class]="panelTransformCls()"
       [attr.aria-hidden]="!abierto()"
       role="complementary"
-      aria-label="Detalle del cumplido"
+      [attr.aria-label]="'HISTORICO.PANEL_ARIA' | translate"
     >
       @if (item(); as data) {
 
@@ -94,7 +97,7 @@ function formatFecha(iso: string): string {
         <div class="flex shrink-0 items-start justify-between gap-3 border-b border-gray-200 px-5 py-4">
           <div class="min-w-0">
             <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">
-              Detalle de solicitud de pago
+              {{ 'HISTORICO.PANEL_SUBTITULO' | translate }}
             </p>
             <h2 class="mt-0.5 text-base font-bold text-gray-900">
               CPS {{ data.numeroContrato }} &mdash; {{ data.mesNombre }} {{ data.ano }}
@@ -102,7 +105,7 @@ function formatFecha(iso: string): string {
             <p class="mt-0.5 text-xs text-gray-500">
               {{ data.nombreContratista }}
               <span class="mx-1 text-gray-300">&middot;</span>
-              C.C. {{ data.documento }}
+              {{ 'HISTORICO.PANEL_CC' | translate }} {{ data.documento }}
             </p>
             <div class="mt-1.5">
               <app-estado-chip [estado]="data.estado" [compact]="true" />
@@ -112,7 +115,7 @@ function formatFecha(iso: string): string {
             type="button"
             [class]="closeBtnCls"
             (click)="cerrar.emit()"
-            aria-label="Cerrar panel"
+            [attr.aria-label]="'HISTORICO.PANEL_CERRAR_ARIA' | translate"
           >
             <svg width="14" height="14" viewBox="0 0 12 12" fill="none"
                  stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -128,7 +131,7 @@ function formatFecha(iso: string): string {
           <!-- ── Histórico de estados ── -->
           <section aria-labelledby="hist-heading">
             <h3 id="hist-heading" class="mb-4 text-sm font-semibold text-gray-900">
-              Histórico de estados
+              {{ 'HISTORICO.PANEL_HIST_TITULO' | translate }}
             </h3>
 
             @if (loadingHistorial()) {
@@ -138,7 +141,7 @@ function formatFecha(iso: string): string {
                 }
               </div>
             } @else if (historial().length === 0) {
-              <p class="text-sm text-gray-400">Sin registros de cambio de estado.</p>
+              <p class="text-sm text-gray-400">{{ 'HISTORICO.PANEL_HIST_VACIO' | translate }}</p>
             } @else {
               <div>
                 @for (entry of historial(); track $index; let isLast = $last) {
@@ -169,7 +172,7 @@ function formatFecha(iso: string): string {
           <!-- ── Documentos de soporte ── -->
           <section aria-labelledby="sop-heading">
             <h3 id="sop-heading" class="mb-3 text-sm font-semibold text-gray-900">
-              Documentos de soporte
+              {{ 'HISTORICO.PANEL_DOCS_TITULO' | translate }}
             </h3>
 
             @if (loadingDocumentos()) {
@@ -179,7 +182,7 @@ function formatFecha(iso: string): string {
                 }
               </div>
             } @else if (documentos().length === 0) {
-              <p class="text-sm text-gray-400">Sin documentos registrados.</p>
+              <p class="text-sm text-gray-400">{{ 'HISTORICO.PANEL_DOCS_VACIO' | translate }}</p>
             } @else {
               <div class="space-y-2">
                 @for (soporte of documentos(); track soporte.id) {
@@ -201,10 +204,10 @@ function formatFecha(iso: string): string {
                       <button
                         type="button"
                         [class]="verDocBtnCls"
-                        [attr.aria-label]="'Ver documento ' + soporte.nombre"
+                        [attr.aria-label]="'HISTORICO.PANEL_VER_DOC_ARIA' | translate:{nombre: soporte.nombre}"
                         (click)="verDocumento(soporte)"
                       >
-                        Ver
+                        {{ 'HISTORICO.PANEL_VER' | translate }}
                       </button>
                     }
                   </div>
@@ -223,23 +226,23 @@ function formatFecha(iso: string): string {
         class="fixed inset-y-0 left-0 right-0 z-[70] flex flex-col sm:right-[30rem]"
         role="dialog"
         aria-modal="true"
-        aria-label="Vista previa del documento"
+        [attr.aria-label]="'HISTORICO.PANEL_VISOR_ARIA' | translate"
       >
         <div class="flex shrink-0 items-center justify-between gap-4 border-b border-gray-200 bg-white px-4 py-3 shadow-sm">
-          <span class="text-sm font-semibold text-gray-900">Vista previa</span>
+          <span class="text-sm font-semibold text-gray-900">{{ 'HISTORICO.PANEL_VISOR_TITULO' | translate }}</span>
           <button
             type="button"
             [class]="visorCerrarBtnCls"
             (click)="cerrarVisor()"
-            aria-label="Cerrar vista previa"
+            [attr.aria-label]="'HISTORICO.PANEL_VISOR_CERRAR_ARIA' | translate"
           >
-            Cerrar
+            {{ 'HISTORICO.PANEL_VISOR_CERRAR' | translate }}
           </button>
         </div>
         <iframe
           [src]="visorDocUrl()"
           class="min-h-0 w-full flex-1 border-0 bg-gray-100"
-          title="Vista previa del documento"
+          [title]="'HISTORICO.PANEL_VISOR_ARIA' | translate"
         ></iframe>
       </div>
     }
@@ -248,6 +251,8 @@ function formatFecha(iso: string): string {
 export class HistoricoDetallePanelComponent {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly midSvc = inject(CumplidosMidService);
+  private readonly translate     = inject(TranslateService);
+  private readonly translateLang = signal(this.translate.currentLang ?? 'es');
 
   readonly item = input<CumplidoHistoricoItem | null>(null);
   readonly cerrar = output<void>();
@@ -274,6 +279,8 @@ export class HistoricoDetallePanelComponent {
     'inline-flex items-center justify-center rounded-md border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 transition-colors duration-150 hover:bg-gray-50 hover:border-gray-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#731514]';
 
   constructor() {
+    this.translate.onLangChange.pipe(takeUntilDestroyed()).subscribe((e) => this.translateLang.set(e.lang));
+
     effect(() => {
       const it = this.item();
       if (!it) {
