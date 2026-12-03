@@ -427,7 +427,15 @@
     "BTN_ZIP":                 "ZIP",
     "BTN_ZIP_ARIA":            "Download documents for {{nombre}}",
     "FOOTER_UNO":              "1 result",
-    "FOOTER_VARIOS":           "{{count}} results"
+    "FOOTER_VARIOS":           "{{count}} results",
+    "FOOTER_FILTRADO":         "{{n}} of {{total}} results",
+    "N_SELECCIONADAS":         "{{count}} selected",
+    "N_SELECCIONADOS":         "{{count}} selected",
+    "ERROR_DEP_REQUERIDA":     "The Department field is required. Select at least one.",
+    "ERROR_BUSQUEDA":          "The service could not complete the query. Check your filters and try again.",
+    "SIN_DOCUMENTOS":          "No documents available for download.",
+    "RUBRO_INVERSION":         "Investment",
+    "RUBRO_FUNCIONAMIENTO":    "Operating"
   },
 
   "PARAM": {
@@ -470,8 +478,19 @@
     "BTN_EDITAR":         "Edit",
     "BTN_EDITAR_ARIA":    "Edit {{mes}} {{anio}}",
     "PLACEHOLDER_DEP":    "Select a department to get started.",
-    "FOOTER_UNO":         "1 period",
-    "FOOTER_VARIOS":      "{{count}} periods"
+    "FOOTER_VARIOS":      "{{count}} configuration(s) on record",
+    "FOOTER_FILTRADO":    "{{n}} of {{total}} configurations",
+    "ARIA_CARGANDO":      "Loading",
+    "ARIA_TABLA":         "Saved configurations",
+    "ERROR_NO_ROL":       "You do not have the required role to access this feature.",
+    "ERROR_NO_DEPS":      "No departments are associated with this role.",
+    "ERROR_CARGA_DEPS":   "Failed to load departments. Please try again.",
+    "ERROR_NO_OPCION":    "Please select an option: No limit or Period.",
+    "ERROR_FECHAS_VACIAS":"Please fill in the start and end dates for the period.",
+    "ERROR_FECHAS_INV":   "The start date cannot be later than the end date.",
+    "ERROR_ANIO_MES":     "Year and month are required.",
+    "ERROR_UPDATE":       "Failed to update the configuration. Please try again.",
+    "ERROR_CREATE":       "Failed to create the configuration. Please try again."
   },
 
   "INFORME": {

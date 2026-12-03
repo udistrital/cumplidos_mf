@@ -1,9 +1,17 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import {
+  DataTableComponent,
+  TableColumn,
+  TableRowDirective,
+  TableCardDirective,
+} from '../shared/data-table.component';
 import { firstValueFrom } from 'rxjs';
 import { CumplidosMidService } from '../services/cumplidos-mid.service';
 import { CumplidosCrudService } from '../services/cumplidos-crud.service';
 import { getDocumento, getRolesUsuario } from '../utils/auth.util';
-import { extractData } from '../utils/api.util';
+import { extractData, corregirDesfaseCRUD } from '../utils/api.util';
 import { MAIN_WIDE } from '../shared/layout';
 
 interface DependenciaSimple {
@@ -30,58 +38,42 @@ interface FechaVista {
   mes: number;
   mesNombre: string;
   tipo: 'no_periodo' | 'periodo';
+  tipoLabel: string;
   fechaInicioIso: string | null;
   fechaFinIso: string | null;
   _raw: FechaCargaCumplido;
 }
 
-const MES_NOMBRES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-];
 const SIN_LIMITE_DATE = '0001-01-01T00:00:00Z';
 const THIS_YEAR = new Date().getFullYear();
 const ANIOS = [THIS_YEAR, THIS_YEAR - 1];
-const MESES = MES_NOMBRES.map((label, i) => ({ value: String(i + 1), label }));
 
 function isSinLimite(isoDate: string | null | undefined): boolean {
   return !isoDate || isoDate.startsWith('0001-01-01');
 }
 
-/**
- * FIXME — compensa defecto de configuración de zona horaria en cumplidos_crud.
- * El ORM registra en arranque: "[ORM] Detect DB timezone: <-05>+05 unknown time zone <-05>+05".
- * Al no reconocer la zona, desplaza toda escritura de timestamp -5 h.
- * Sumamos +5 h aquí para cancelarlo.
- * Eliminar cuando se corrija la configuración del CRUD (usar 'America/Bogota' en PostgreSQL).
- */
-function compensarDesfaseORM(dateStr: string, timeStr: string): string {
-  const [hh, mm] = timeStr.split(':').map(Number);
-  const totalMins = hh * 60 + mm + 5 * 60;
-  const dayOverflow = Math.floor(totalMins / (24 * 60));
-  const minsOfDay = totalMins % (24 * 60);
-  const newH = String(Math.floor(minsOfDay / 60)).padStart(2, '0');
-  const newM = String(minsOfDay % 60).padStart(2, '0');
-  if (dayOverflow === 0) return `${dateStr}T${newH}:${newM}:00-05:00`;
-  // La hora desborda al día siguiente: avanzar la fecha usando UTC noon para evitar
-  // problemas con cambios de horario en el constructor de Date.
-  const d = new Date(`${dateStr}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + dayOverflow);
-  return `${d.toISOString().split('T')[0]}T${newH}:${newM}:00-05:00`;
-}
 
 @Component({
   selector: 'app-parametrizacion-fechas',
   standalone: true,
-  imports: [],
+  imports: [DataTableComponent, TableRowDirective, TableCardDirective, TranslateModule],
   templateUrl: './parametrizacion-fechas.component.html',
 })
 export class ParametrizacionFechasComponent implements OnInit {
+  private readonly translate = inject(TranslateService);
+  private readonly translateLang = signal(this.translate.currentLang ?? 'es');
+
   readonly mainCls = MAIN_WIDE;
 
   // ── Static options ──────────────────────────────────────────────────────
   readonly anios = ANIOS;
-  readonly meses = MESES;
+  readonly meses = computed(() => {
+    this.translateLang();
+    return Array.from({ length: 12 }, (_, i) => ({
+      value: String(i + 1),
+      label: this.translate.instant(`MESES.${i + 1}`),
+    }));
+  });
 
   // ── Dependencias ────────────────────────────────────────────────────────
   readonly loadingDeps = signal(true);
@@ -98,20 +90,112 @@ export class ParametrizacionFechasComponent implements OnInit {
   readonly loadingParams = signal(false);
   readonly parametrizaciones = signal<FechaCargaCumplido[]>([]);
 
-  readonly fechasVista = computed((): FechaVista[] =>
-    [...this.parametrizaciones()]
-      .sort((a, b) => b.Anio - a.Anio || b.Mes - a.Mes)
-      .map((f) => ({
-        id: f.Id,
-        anio: f.Anio,
-        mes: f.Mes,
-        mesNombre: MES_NOMBRES[f.Mes - 1] ?? String(f.Mes),
-        tipo: isSinLimite(f.FechaInicio) ? 'no_periodo' : 'periodo',
-        fechaInicioIso: isSinLimite(f.FechaInicio) ? null : f.FechaInicio,
-        fechaFinIso: isSinLimite(f.FechaFin) ? null : f.FechaFin,
-        _raw: f,
-      })),
-  );
+  readonly fechasVista = computed((): FechaVista[] => {
+    this.translateLang();
+    return this.parametrizaciones().map((f) => ({
+      id: f.Id,
+      anio: f.Anio,
+      mes: f.Mes,
+      mesNombre: this.translate.instant(`MESES.${f.Mes}`),
+      tipo: isSinLimite(f.FechaInicio) ? 'no_periodo' : 'periodo',
+      tipoLabel: isSinLimite(f.FechaInicio)
+        ? this.translate.instant('PARAM.BADGE_SIN_LIMITE')
+        : this.translate.instant('PARAM.BADGE_PERIODO'),
+      fechaInicioIso: isSinLimite(f.FechaInicio) ? null : f.FechaInicio,
+      fechaFinIso: isSinLimite(f.FechaFin) ? null : f.FechaFin,
+      _raw: f,
+    }));
+  });
+
+  // ── Table state ──────────────────────────────────────────────────────────
+  readonly sortColumn = signal<string | null>('anio');
+  readonly sortDirection = signal<'asc' | 'desc'>('asc');
+  readonly colFilterValues = signal<Record<string, string[]>>({});
+
+  readonly tableColumns = computed((): TableColumn[] => {
+    this.translateLang();
+    return [
+      {
+        key: 'anio', header: this.translate.instant('PARAM.COL_ANIO'), sortable: true,
+        filterable: true, filterSort: 'numeric-desc',
+        thClass: 'w-20 px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500',
+        skHdr: 'mx-auto h-3 w-10 rounded bg-gray-200',
+        skCell: 'mx-auto h-3 w-12 rounded bg-gray-100',
+      },
+      {
+        key: 'mes', header: this.translate.instant('PARAM.COL_MES'), sortable: true,
+        filterable: true, filterKey: 'mes', filterLabelKey: 'mesNombre', filterSort: 'numeric',
+        thClass: 'w-32 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500',
+        skHdr: 'mx-auto h-3 w-14 rounded bg-gray-200',
+        skCell: 'mx-auto h-3 w-16 rounded bg-gray-100',
+      },
+      {
+        key: 'tipoLabel', header: this.translate.instant('PARAM.COL_TIPO'), filterable: true,
+        thClass: 'w-28 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500',
+        skHdr: 'mx-auto h-3 w-10 rounded bg-gray-200',
+        skCell: 'mx-auto h-3 w-14 rounded bg-gray-100',
+      },
+      {
+        key: 'desde', header: this.translate.instant('PARAM.COL_DESDE'),
+        thClass: 'w-36 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500',
+        skHdr: 'mx-auto h-3 w-20 rounded bg-gray-200',
+        skCell: 'mx-auto h-3 w-24 rounded bg-gray-100',
+      },
+      {
+        key: 'hasta', header: this.translate.instant('PARAM.COL_HASTA'),
+        thClass: 'w-36 px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500',
+        skHdr: 'mx-auto h-3 w-20 rounded bg-gray-200',
+        skCell: 'mx-auto h-3 w-24 rounded bg-gray-100',
+      },
+      {
+        key: 'accion', header: this.translate.instant('PARAM.COL_ACCION'),
+        thClass: 'w-24 py-3 pr-5 text-center text-xs font-semibold uppercase tracking-wider text-gray-500',
+        skHdr: 'mx-auto h-3 w-12 rounded bg-gray-200',
+        skCell: 'mx-auto h-3 w-14 rounded bg-gray-100',
+      },
+    ];
+  });
+
+  readonly fechasVistaFiltradas = computed((): FechaVista[] => {
+    const filters = this.colFilterValues();
+    let list = this.fechasVista();
+    for (const [key, values] of Object.entries(filters)) {
+      if (!values.length) continue;
+      list = list.filter((item) => {
+        const v = (item as unknown as Record<string, unknown>)[key];
+        return values.includes(String(v));
+      });
+    }
+    const col = this.sortColumn();
+    const dir = this.sortDirection();
+    list = [...list].sort((a, b) => {
+      let cmp = 0;
+      if (!col || col === 'anio') {
+        cmp = a.anio - b.anio || a.mes - b.mes;
+      } else if (col === 'mes') {
+        cmp = a.mes - b.mes || a.anio - b.anio;
+      } else {
+        const av = (a as unknown as Record<string, unknown>)[col];
+        const bv = (b as unknown as Record<string, unknown>)[col];
+        if (typeof av === 'number' && typeof bv === 'number') {
+          cmp = av - bv;
+        } else {
+          cmp = String(av ?? '').localeCompare(String(bv ?? ''), 'es');
+        }
+      }
+      return dir === 'asc' ? cmp : -cmp;
+    });
+    return list;
+  });
+
+  readonly footerText = computed(() => {
+    this.translateLang();
+    const total = this.fechasVista().length;
+    const shown = this.fechasVistaFiltradas().length;
+    if (total === 0) return '';
+    if (shown === total) return this.translate.instant('PARAM.FOOTER_VARIOS', { count: total });
+    return this.translate.instant('PARAM.FOOTER_FILTRADO', { n: shown, total });
+  });
 
   // ── Selection form ──────────────────────────────────────────────────────
   readonly selectedAnio = signal('');
@@ -143,8 +227,9 @@ export class ParametrizacionFechasComponent implements OnInit {
 
   readonly selAnioLabel = computed(() => this.selectedAnio() || null);
   readonly selMesLabel = computed(() => {
+    this.translateLang();
     const v = this.selectedMes();
-    return v ? MES_NOMBRES[parseInt(v, 10) - 1] : null;
+    return v ? this.translate.instant(`MESES.${parseInt(v, 10)}`) : null;
   });
 
   // ── Save state ──────────────────────────────────────────────────────────
@@ -181,7 +266,9 @@ export class ParametrizacionFechasComponent implements OnInit {
   constructor(
     private readonly midSvc: CumplidosMidService,
     private readonly crudSvc: CumplidosCrudService,
-  ) {}
+  ) {
+    this.translate.onLangChange.pipe(takeUntilDestroyed()).subscribe((e) => this.translateLang.set(e.lang));
+  }
 
   ngOnInit(): void {
     this.doc = getDocumento() ?? '';
@@ -190,7 +277,7 @@ export class ParametrizacionFechasComponent implements OnInit {
     const esOrdenador = roles.includes('ORDENADOR_DEL_GASTO');
 
     if (!this.esSupervisor && !esOrdenador) {
-      this.depsLoadError.set('No tiene el rol necesario para acceder a esta funcionalidad.');
+      this.depsLoadError.set(this.translate.instant('PARAM.ERROR_NO_ROL'));
       this.loadingDeps.set(false);
       return;
     }
@@ -203,7 +290,7 @@ export class ParametrizacionFechasComponent implements OnInit {
       .then((res) => {
         const deps = extractData<DependenciaSimple[]>(res);
         if (!deps || deps.length === 0) {
-          this.depsLoadError.set('No tiene dependencias asociadas para este rol.');
+          this.depsLoadError.set(this.translate.instant('PARAM.ERROR_NO_DEPS'));
         } else {
           this.dependencias.set(deps);
           if (deps.length === 1) {
@@ -213,7 +300,7 @@ export class ParametrizacionFechasComponent implements OnInit {
         }
       })
       .catch(() => {
-        this.depsLoadError.set('Error al cargar las dependencias. Intente nuevamente.');
+        this.depsLoadError.set(this.translate.instant('PARAM.ERROR_CARGA_DEPS'));
       })
       .finally(() => {
         this.loadingDeps.set(false);
@@ -250,8 +337,8 @@ export class ParametrizacionFechasComponent implements OnInit {
         this.horaInicio.set('00:00');
         this.horaFin.set('23:59');
       } else {
-        const [di, ti] = existente.FechaInicio.split('T');
-        const [df, tf] = existente.FechaFin.split('T');
+        const [di, ti] = (corregirDesfaseCRUD(existente.FechaInicio) ?? existente.FechaInicio).split('T');
+        const [df, tf] = (corregirDesfaseCRUD(existente.FechaFin) ?? existente.FechaFin).split('T');
         this.opcion.set('periodo');
         this.fechaInicio.set(di ?? '');
         this.fechaFin.set(df ?? '');
@@ -279,16 +366,16 @@ export class ParametrizacionFechasComponent implements OnInit {
     this.saveError.set(null);
 
     if (!this.opcion()) {
-      this.formError.set('Selecciona una opción: Sin límite o Período.');
+      this.formError.set(this.translate.instant('PARAM.ERROR_NO_OPCION'));
       return;
     }
     if (this.opcion() === 'periodo') {
       if (!this.fechaInicio() || !this.fechaFin()) {
-        this.formError.set('Completa la fecha de inicio y fin del período.');
+        this.formError.set(this.translate.instant('PARAM.ERROR_FECHAS_VACIAS'));
         return;
       }
       if (!this.periodoValido()) {
-        this.formError.set('La fecha de inicio no puede ser posterior a la fecha de fin.');
+        this.formError.set(this.translate.instant('PARAM.ERROR_FECHAS_INV'));
         return;
       }
     }
@@ -299,7 +386,7 @@ export class ParametrizacionFechasComponent implements OnInit {
     const esPeriodo = this.opcion() === 'periodo';
 
     if (anio === 0 || mes === 0) {
-      this.formError.set('Año y mes son requeridos.');
+      this.formError.set(this.translate.instant('PARAM.ERROR_ANIO_MES'));
       return;
     }
 
@@ -309,8 +396,8 @@ export class ParametrizacionFechasComponent implements OnInit {
       Anio: anio,
       Mes: mes,
       Dependencia: dep,
-      FechaInicio: esPeriodo ? compensarDesfaseORM(this.fechaInicio(), this.horaInicio()) : null,
-      FechaFin: esPeriodo ? compensarDesfaseORM(this.fechaFin(), this.horaFin()) : null,
+      FechaInicio: esPeriodo ? `${this.fechaInicio()}T${this.horaInicio()}:00-05:00` : null,
+      FechaFin: esPeriodo ? `${this.fechaFin()}T${this.horaFin()}:00-05:00` : null,
     };
 
     this.saving.set(true);
@@ -323,7 +410,7 @@ export class ParametrizacionFechasComponent implements OnInit {
           this.reloadAndResync();
         })
         .catch(() => {
-          this.saveError.set('Error al actualizar la configuración. Intente nuevamente.');
+          this.saveError.set(this.translate.instant('PARAM.ERROR_UPDATE'));
         })
         .finally(() => {
           this.saving.set(false);
@@ -335,7 +422,7 @@ export class ParametrizacionFechasComponent implements OnInit {
           this.reloadAndResync();
         })
         .catch(() => {
-          this.saveError.set('Error al crear la configuración. Intente nuevamente.');
+          this.saveError.set(this.translate.instant('PARAM.ERROR_CREATE'));
         })
         .finally(() => {
           this.saving.set(false);
@@ -357,8 +444,8 @@ export class ParametrizacionFechasComponent implements OnInit {
       this.horaInicio.set('00:00');
       this.horaFin.set('23:59');
     } else {
-      const [di, ti] = (f.fechaInicioIso ?? '').split('T');
-      const [df, tf] = (f.fechaFinIso ?? '').split('T');
+      const [di, ti] = (corregirDesfaseCRUD(f.fechaInicioIso) ?? f.fechaInicioIso ?? '').split('T');
+      const [df, tf] = (corregirDesfaseCRUD(f.fechaFinIso) ?? f.fechaFinIso ?? '').split('T');
       this.fechaInicio.set(di ?? '');
       this.fechaFin.set(df ?? '');
       this.horaInicio.set((ti ?? '00:00:00').substring(0, 5));
@@ -373,11 +460,26 @@ export class ParametrizacionFechasComponent implements OnInit {
 
   fmtDateTime(isoDate: string | null): string {
     if (!isoDate) return '—';
-    const datePart = isoDate.split('T')[0];
+    const corrected = corregirDesfaseCRUD(isoDate) ?? isoDate;
+    const datePart = corrected.split('T')[0];
     if (!datePart) return '—';
     const [y, m, d] = datePart.split('-');
-    const timePart = isoDate.split('T')[1]?.substring(0, 5);
+    const timePart = corrected.split('T')[1]?.substring(0, 5);
     return timePart ? `${d}/${m}/${y} ${timePart}` : `${d}/${m}/${y}`;
+  }
+
+  // ── Table events ─────────────────────────────────────────────────────────
+  sortBy(col: string): void {
+    if (this.sortColumn() === col) {
+      this.sortDirection.update((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      this.sortColumn.set(col);
+      this.sortDirection.set('asc');
+    }
+  }
+
+  onColFilterChange(e: { column: string; values: string[] }): void {
+    this.colFilterValues.update((prev) => ({ ...prev, [e.column]: e.values }));
   }
 
   // ── Private helpers ──────────────────────────────────────────────────────

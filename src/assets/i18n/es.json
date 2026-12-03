@@ -427,7 +427,15 @@
     "BTN_ZIP":                 "ZIP",
     "BTN_ZIP_ARIA":            "Descargar soportes de {{nombre}}",
     "FOOTER_UNO":              "1 resultado",
-    "FOOTER_VARIOS":           "{{count}} resultados"
+    "FOOTER_VARIOS":           "{{count}} resultados",
+    "FOOTER_FILTRADO":         "{{n}} de {{total}} resultados",
+    "N_SELECCIONADAS":         "{{count}} seleccionadas",
+    "N_SELECCIONADOS":         "{{count}} seleccionados",
+    "ERROR_DEP_REQUERIDA":     "El campo Dependencia es obligatorio. Selecciona al menos una.",
+    "ERROR_BUSQUEDA":          "El servicio no pudo completar la consulta. Verifique los filtros e intente nuevamente.",
+    "SIN_DOCUMENTOS":          "No hay documentos disponibles para descargar.",
+    "RUBRO_INVERSION":         "Inversión",
+    "RUBRO_FUNCIONAMIENTO":    "Funcionamiento"
   },
 
   "PARAM": {
@@ -470,8 +478,19 @@
     "BTN_EDITAR":         "Editar",
     "BTN_EDITAR_ARIA":    "Editar {{mes}} {{anio}}",
     "PLACEHOLDER_DEP":    "Selecciona una dependencia para comenzar.",
-    "FOOTER_UNO":         "1 período",
-    "FOOTER_VARIOS":      "{{count}} períodos"
+    "FOOTER_VARIOS":      "{{count}} parametrización(es) registrada(s)",
+    "FOOTER_FILTRADO":    "{{n}} de {{total}} parametrizaciones",
+    "ARIA_CARGANDO":      "Cargando",
+    "ARIA_TABLA":         "Parametrizaciones guardadas",
+    "ERROR_NO_ROL":       "No tiene el rol necesario para acceder a esta funcionalidad.",
+    "ERROR_NO_DEPS":      "No tiene dependencias asociadas para este rol.",
+    "ERROR_CARGA_DEPS":   "Error al cargar las dependencias. Intente nuevamente.",
+    "ERROR_NO_OPCION":    "Selecciona una opción: Sin límite o Período.",
+    "ERROR_FECHAS_VACIAS":"Completa la fecha de inicio y fin del período.",
+    "ERROR_FECHAS_INV":   "La fecha de inicio no puede ser posterior a la fecha de fin.",
+    "ERROR_ANIO_MES":     "Año y mes son requeridos.",
+    "ERROR_UPDATE":       "Error al actualizar la configuración. Intente nuevamente.",
+    "ERROR_CREATE":       "Error al crear la configuración. Intente nuevamente."
   },
 
   "INFORME": {
